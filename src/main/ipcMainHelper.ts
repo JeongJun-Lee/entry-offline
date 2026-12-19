@@ -597,9 +597,12 @@ new (class {
         const { dialog } = require('electron');
         const fs = require('fs');
         try {
+            const baseName = String(defaultName || modelData?.name || 'model')
+                .replace(/[\\/:*?"<>|]/g, '_')
+                .trim() || 'model';
             const { filePath } = await dialog.showSaveDialog({
                 title: 'Save AI Model',
-                defaultPath: defaultName ? `${defaultName}.entm` : 'model.entm',
+                defaultPath: `${baseName}.entm`,
                 filters: [{ name: 'Entry Model', extensions: ['entm'] }]
             });
             
@@ -656,8 +659,11 @@ new (class {
                 if (!fs.existsSync(selectedPath)) {
                     return { success: false, error: 'File does not exist' };
                 }
-                const data = fs.readFileSync(selectedPath, 'utf-8');
-                return { success: true, data: JSON.parse(data) };
+                const data = JSON.parse(fs.readFileSync(selectedPath, 'utf-8'));
+                if (!data || typeof data !== 'object' || !data.type) {
+                    return { success: false, error: 'Invalid .entm file (missing model type)' };
+                }
+                return { success: true, data };
             }
             return { success: false, canceled: true };
         } catch (e: any) {

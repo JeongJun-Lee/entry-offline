@@ -1,0 +1,11 @@
+{
+  "additionalDirectories": [
+    "../entry-offline_new",
+    "../entry-js_new",
+    "../entry-hw",
+    "../entry-tool"
+  ],
+  "env": {
+    "CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD": "1"
+  }
+}

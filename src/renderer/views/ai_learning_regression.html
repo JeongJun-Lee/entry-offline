@@ -1042,10 +1042,26 @@
                 }
             });
 
+            // ArrayBuffer는 JSON.stringify 시 {}가 되므로 .entm 저장을 위해 base64로 직렬화.
+            // AiLearningManager.handleTrainComplete()에서 ArrayBuffer로 복원 후 load()에 전달됨.
+            let serializedModel = null;
+            if (modelArtifacts) {
+                const bytes = new Uint8Array(modelArtifacts.weightData);
+                let binaryStr = '';
+                for (let i = 0; i < bytes.length; i++) {
+                    binaryStr += String.fromCharCode(bytes[i]);
+                }
+                serializedModel = {
+                    modelTopology: modelArtifacts.modelTopology,
+                    weightSpecs: modelArtifacts.weightSpecs,
+                    weightDataBase64: btoa(binaryStr)
+                };
+            }
+
             return {
                 type: 'regression',
                 name: projectName,
-                model: modelArtifacts,               // for Regression.js load()
+                model: serializedModel,              // for Regression.js load() (weightData 복원은 AiLearningManager)
                 trainParam: { epochs, batchSize, learningRate, validationRate, shuffle: true },
                 result: trainedResult,               // rsquared, normResult, graphData, equation, attrValueMaps
                 tableData: {

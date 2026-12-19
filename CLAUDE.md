@@ -37,7 +37,7 @@ macOS에서는 상위 폴더의 `../entry-offline_new.code-workspace` 아래 4�
 | 역할 | `package.json` 패키지명 | macOS 경로 | Windows 경로 | 주요 담당 범위 |
 | :--- | :--- | :--- | :--- | :--- |
 | **본 레포 (앱)** | — | `/Users/comseong/dev/entry/entry-offline_new` | `C:\dev\entry-offline` | Electron 메인/프리로드/렌더러, 오프라인 AI 학습 HTML 뷰(`src/renderer/views/`), `AiLearningManager.ts`, 다국어 JSON(`src/renderer/resources/lang/`), 오프라인 TTS/STT 에셋, 패키징 설정 |
-| **블록/엔진** | `entry-js` | `/Users/comseong/dev/entry/entry-js_new` (`../entry-js_new`) | `C:\dev\entryjs_new` | 블록 정의, AI 학습 코어 클래스(`src/class/learning/*`), 아두이노 C 코드 변환기(`blockToAr.js`) |
+| **블록/엔진** | `entry-js` | `/Users/comseong/dev/entry/entry-js_new` (`../entry-js_new`) | `C:\dev\entryjs_new` | 블록 정의, AI 학습 코어 클래스(`src/class/learning/*`), 아두이노 C 코드 변환기(`src/textcoding/parser/core/block/blockToAr.js`) |
 | **하드웨어** | `entry-hw` | `/Users/comseong/dev/entry/entry-hw` (`../entry-hw`) | `C:\dev\entry-hw` | 하드웨어 브리지, 보드 모듈(`app/modules/arduinoExt.js`, `arduinoNanoExt.js`, `pico.js` 등), 펌웨어 컴파일러/플래셔 |
 | **공용 UI** | `entry-tool` | `/Users/comseong/dev/entry/entry-tool` (`../entry-tool`) | (필요 시 동일 Git 리모트 참조) | 차트·툴팁 등 공용 UI 컴포넌트 및 스타일 |
 

@@ -146,12 +146,31 @@ export default class AiLearningManager {
                     }
                     modelData.modelArtifacts.weightData = bytes.buffer;
                     
-                    if (modelData.type === 'logistic_regression' || modelData.type === 'image' || modelData.type === 'speech') {
+                    if (modelData.type === 'image' || modelData.type === 'speech') {
                         // For Logistic Regression, EntryJS expects the IOHandler object under `model` prop.
                         modelData.model = modelData.modelArtifacts;
                     }
                 } catch(e) {
                     console.error('[AiLearningManager] Failed to decode base64 model artifacts:', e);
+                }
+            }
+
+            // Restore TF.js weights stored under `model` (regression: weightDataBase64,
+            // logisticRegression: base64 string in weightData). .entm files are JSON,
+            // so ArrayBuffer weights must be revived before Regression/LogisticRegression.load().
+            const tfModel = modelData.model;
+            if (tfModel && typeof tfModel === 'object' && tfModel.modelTopology) {
+                const b64 = tfModel.weightDataBase64 ||
+                    (typeof tfModel.weightData === 'string' ? tfModel.weightData : null);
+                if (b64) {
+                    try {
+                        tfModel.weightData = AiLearningManager.base64ToArrayBuffer(b64);
+                        // weightDataBase64는 지우지 않음: image/speech는 model === modelArtifacts이고,
+                        // ImageLearning/SpeechClassification.load()가 이 필드로 모델을 복원함
+
+                    } catch (e) {
+                        console.error('[AiLearningManager] Failed to decode base64 model weights:', e);
+                    }
                 }
             }
 
@@ -266,6 +285,15 @@ export default class AiLearningManager {
         } catch (err) {
             console.error('[AiLearningManager] handleTrainComplete error:', err);
         }
+    }
+
+    static base64ToArrayBuffer(b64: string): ArrayBuffer {
+        const binaryString = atob(b64);
+        const bytes = new Uint8Array(binaryString.length);
+        for (let i = 0; i < binaryString.length; i++) {
+            bytes[i] = binaryString.charCodeAt(i);
+        }
+        return bytes.buffer;
     }
 
     static async loadTfScripts() {
