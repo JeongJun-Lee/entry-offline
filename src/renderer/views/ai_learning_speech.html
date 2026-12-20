@@ -1671,6 +1671,7 @@
             if (!cls || !cls.hasPendingAudio) return;
 
             const tf = window.tf;
+            let addedUid = null; // 데이터셋에 추가된 예제의 uid (샘플 삭제 시 데이터셋에서도 지우기 위해 보관)
             if (transferRecognizer && cls.pendingTensor) {
                 const data = cls.pendingTensor.dataSync();
                 const shape = cls.pendingTensor.shape; 
@@ -1697,7 +1698,7 @@
                 }
                 
                 if (transferRecognizer.dataset) {
-                    transferRecognizer.dataset.addExample({
+                    addedUid = transferRecognizer.dataset.addExample({
                         label: cls.id,
                         spectrogram: {
                             data: croppedData,
@@ -1723,6 +1724,7 @@
 
             cls.sampleData.push({ 
                 id: Date.now(),
+                uid: addedUid,
                 waveform: thumbWaveform,
                 audioBuffer: cls.audioBuffer,
                 leftRatio: cls.leftRatio,
@@ -1905,6 +1907,11 @@
         function deleteSample(classId, sampleId) {
             const cls = classes.find(c => c.id === classId);
             if (cls) {
+                // 화면 목록뿐 아니라 인식기 데이터셋에서도 지워야 훈련에 쓰이지 않는다
+                const target = cls.sampleData.find(s => s.id === sampleId);
+                if (target && target.uid && transferRecognizer) {
+                    try { transferRecognizer.removeExample(target.uid); } catch (e) { console.warn('removeExample failed', e); }
+                }
                 cls.sampleData = cls.sampleData.filter(s => s.id !== sampleId);
                 cls.samples = cls.sampleData.length;
                 renderClasses();
@@ -1954,9 +1961,9 @@
                     activeThumbsHtml += `
                         <div class="thumb-box">
                             ${renderWaveform(sample.waveform, 'saved')}
-                            <button class="thumb-play-btn" onclick="playSampleAudio('${cls.id}', ${sample.id})">
+                            ${sample.audioBuffer ? `<button class="thumb-play-btn" onclick="playSampleAudio('${cls.id}', ${sample.id})">
                                 <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                            </button>
+                            </button>` : ''}
                             <button class="delete-thumb-btn" onclick="deleteSample('${cls.id}', ${sample.id})">
                                 <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
                             </button>
@@ -2211,22 +2218,13 @@
                 const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 44100 });
                 const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
                 
-                // For simplest implementation, we use the same shim strategy or process the buffer
-                // The speech-commands library expect a 1 sec (44100 samples) Float32Array
-                // but recognizer.recognize(spectrogram) is also possible.
-                
-                // Let's use the recognition task
-                // We'll take the first 1 second of the audio for now
-                const offlineCtx = new OfflineAudioContext(1, 44100, 44100);
-                const source = offlineCtx.createBufferSource();
-                source.buffer = audioBuffer;
-                source.connect(offlineCtx.destination);
-                source.start();
-                const renderedBuffer = await offlineCtx.startRendering();
-                const floatData = renderedBuffer.getChannelData(0);
-
                 if (transferRecognizer) {
-                    const result = await transferRecognizer.recognize(floatData);
+                    // recognize()는 원시 오디오가 아니라 스펙트로그램(43프레임 x 232 bin)을 받고 정규화도 하지 않으므로,
+                    // 파일 전체로 스펙트로그램을 만든 뒤 가장 큰 소리 구간 1초를 골라 학습 때처럼 정규화해 넘긴다.
+                    const spec = computeSpectrogram(audioBuffer);
+                    const input = toModelInputTensor(spec.data, spec.frameSize, 43);
+                    const result = await transferRecognizer.recognize(input);
+                    input.dispose();
                     const wordLabels = transferRecognizer.wordLabels();
                     const scores = result.scores;
                     
@@ -2428,6 +2426,97 @@
             return btoa(binary);
         }
 
+        // speech-commands BROWSER_FFT 학습 시 특징과 동일한 방식의 오프라인 스펙트로그램
+        // (AnalyserNode fftSize 2048, Blackman 창, smoothing 0, 1024 샘플 간격, 하위 232개 주파수 bin, dB)
+        const SPEC_FFT_SIZE = 2048;
+        const SPEC_HOP = 1024;
+        const SPEC_BINS = 232;
+        function computeSpectrogram(audioBuffer) {
+            const x = audioBuffer.getChannelData(0);
+            const N = SPEC_FFT_SIZE;
+            const win = new Float32Array(N);
+            for (let n = 0; n < N; n++) {
+                win[n] = 0.42 - 0.5 * Math.cos((2 * Math.PI * n) / N) + 0.08 * Math.cos((4 * Math.PI * n) / N);
+            }
+            const re = new Float64Array(N);
+            const im = new Float64Array(N);
+            const frames = [];
+            for (let end = N; end <= x.length; end += SPEC_HOP) {
+                for (let n = 0; n < N; n++) {
+                    re[n] = x[end - N + n] * win[n];
+                    im[n] = 0;
+                }
+                fftInPlace(re, im);
+                const row = new Float32Array(SPEC_BINS);
+                for (let k = 0; k < SPEC_BINS; k++) {
+                    const mag = Math.sqrt(re[k] * re[k] + im[k] * im[k]) / N;
+                    row[k] = 20 * Math.log10(Math.max(mag, 1e-10));
+                }
+                frames.push(row);
+            }
+            const data = new Float32Array(frames.length * SPEC_BINS);
+            frames.forEach((row, i) => data.set(row, i * SPEC_BINS));
+            return { data, frameSize: SPEC_BINS };
+        }
+        function fftInPlace(re, im) {
+            const n = re.length;
+            for (let i = 1, j = 0; i < n; i++) {
+                let bit = n >> 1;
+                for (; j & bit; bit >>= 1) j ^= bit;
+                j ^= bit;
+                if (i < j) {
+                    [re[i], re[j]] = [re[j], re[i]];
+                    [im[i], im[j]] = [im[j], im[i]];
+                }
+            }
+            for (let len = 2; len <= n; len <<= 1) {
+                const ang = (-2 * Math.PI) / len;
+                const wr = Math.cos(ang);
+                const wi = Math.sin(ang);
+                for (let i = 0; i < n; i += len) {
+                    let cr = 1;
+                    let ci = 0;
+                    for (let j = 0; j < len / 2; j++) {
+                        const a = i + j;
+                        const b = a + len / 2;
+                        const tr = re[b] * cr - im[b] * ci;
+                        const ti = re[b] * ci + im[b] * cr;
+                        re[b] = re[a] - tr;
+                        im[b] = im[a] - ti;
+                        re[a] += tr;
+                        im[a] += ti;
+                        const ncr = cr * wr - ci * wi;
+                        ci = cr * wi + ci * wr;
+                        cr = ncr;
+                    }
+                }
+            }
+        }
+
+        // 가장 소리가 큰 프레임을 가운데로 numFrames 구간을 고르고(짧으면 가장 조용한 값으로 채움) z-score 정규화
+        // (에디터 SpeechClassification.toModelInput과 동일)
+        function toModelInputTensor(data, frameSize, numFrames) {
+            const totalFrames = Math.floor(data.length / frameSize);
+            let loudest = 0, loudestSum = -Infinity, minValue = Infinity;
+            for (let i = 0; i < totalFrames; i++) {
+                let sum = 0;
+                for (let j = 0; j < frameSize; j++) {
+                    const v = data[i * frameSize + j];
+                    sum += v;
+                    if (v < minValue) minValue = v;
+                }
+                if (sum > loudestSum) { loudestSum = sum; loudest = i; }
+            }
+            const start = Math.max(0, Math.min(loudest - Math.floor(numFrames / 2), totalFrames - numFrames));
+            const out = new Float32Array(numFrames * frameSize).fill(Number.isFinite(minValue) ? minValue : 0);
+            out.set(data.subarray(start * frameSize, Math.min(totalFrames, start + numFrames) * frameSize));
+            return tf.tidy(() => {
+                const x = tf.tensor4d(out, [1, numFrames, frameSize, 1]);
+                const { mean, variance } = tf.moments(x);
+                return x.sub(mean).div(variance.sqrt().add(1e-7));
+            });
+        }
+
         async function getExportModelData() {
             if (!isTraining) return null;
             const projectName = document.getElementById('model-name').value || getMsg('AiLearning.model_name_placeholder');
@@ -2474,7 +2563,7 @@
             if (!modelData) return;
             if (window.ipcInvoke) {
                 try {
-                    const res = await window.ipcInvoke('saveAiModel', modelData, undefined, getMsg('AiLearning.export_incompat_warning'));
+                    const res = await window.ipcInvoke('saveAiModel', modelData, undefined, getMsg('AiLearning.export_incompat_warning'), await getTrainingSamplesExtra(), getMsg('AiLearning.export_include_samples'));
                     if (res && res.success) {
                         alert(getMsg('AiLearning.save_model_success') || '모델이 저장되었습니다.');
                     } else if (res && res.error) {
@@ -2495,7 +2584,11 @@
             const modelData = await getExportModelData();
             if (!modelData) return;
 
-            if (window.ipcSend) { window.ipcSend('trainComplete', modelData); window.close(); } else if (window.opener) {
+            if (window.ipcSend) {
+                const extra = await getTrainingSamplesExtra();
+                window.ipcSend('trainComplete', modelData, { ...buildTrainCompleteOptions(), extra });
+                window.close();
+            } else if (window.opener) {
                 window.opener.postMessage({
                     type: 'trainComplete',
                     modelData: modelData
@@ -2504,6 +2597,97 @@
             }
         };
 
+        // ---- 내 보관함 모델 재훈련 / 훈련 샘플 저장 ----
+        const RETRAIN_PATH = new URLSearchParams(window.location.search).get('retrain');
+
+        function buildTrainCompleteOptions() {
+            if (!RETRAIN_PATH) return {};
+            return { retrainPath: confirm(getMsg('AiLearning.retrain_overwrite_confirm')) ? RETRAIN_PATH : null };
+        }
+
+        function base64ToFloat32(b64) {
+            const bin = atob(b64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            return new Float32Array(bytes.buffer);
+        }
+
+        // 클래스별 녹음 샘플(스펙트로그램)을 저장용으로 직렬화한다 (배경 소음은 훈련 때 다시 수집하므로 제외)
+        async function getTrainingSamplesExtra() {
+            const out = [];
+            for (const c of classes) {
+                const examples = [];
+                if (transferRecognizer) {
+                    try {
+                        transferRecognizer.getExamples(c.id).forEach((ex) => {
+                            const spec = ex.example.spectrogram;
+                            const copy = new Float32Array(spec.data);
+                            examples.push({ frameSize: spec.frameSize, data: arrayBufferToBase64(copy.buffer) });
+                        });
+                    } catch (e) { /* 해당 클래스 샘플 없음 */ }
+                }
+                out.push({ name: c.name, examples });
+            }
+            return { trainingSamples: { classes: out } };
+        }
+
+        // 스펙트로그램에서 썸네일용 막대 높이 10개를 만든다
+        function makeThumbWaveform(data, frameSize) {
+            const frames = Math.max(1, Math.floor(data.length / frameSize));
+            const seg = Math.max(1, Math.floor(frames / 10));
+            const means = [];
+            for (let i = 0; i < 10; i++) {
+                let sum = 0, n = 0;
+                for (let f = i * seg; f < Math.min(frames, (i + 1) * seg); f++) {
+                    for (let k = 0; k < frameSize; k++) { sum += data[f * frameSize + k]; n++; }
+                }
+                means.push(n ? sum / n : 0);
+            }
+            const min = Math.min(...means), max = Math.max(...means);
+            return means.map(m => 6 + (max > min ? (m - min) / (max - min) : 0.5) * 20);
+        }
+
+        async function restoreRetrainModel() {
+            if (!RETRAIN_PATH || !window.ipcInvoke || !transferRecognizer || !transferRecognizer.dataset) return;
+            try {
+                const r = await window.ipcInvoke('loadAiModel', RETRAIN_PATH);
+                const data = r && r.success ? r.data : null;
+                const saved = data && data.trainingSamples && data.trainingSamples.classes;
+                if (!saved || saved.length === 0) {
+                    alert(getMsg(data ? 'AiLearning.retrain_no_samples' : 'AiLearning.retrain_data_missing'));
+                    return;
+                }
+                classes = [];
+                saved.forEach((c, i) => {
+                    const id = Date.now().toString() + Math.random().toString(36).substr(2, 5) + i;
+                    const cls = { id, name: c.name, samples: 0, mode: 'record', sampleData: [] };
+                    (c.examples || []).forEach((ex, j) => {
+                        const arr = base64ToFloat32(ex.data);
+                        const uid = transferRecognizer.dataset.addExample({ label: id, spectrogram: { data: arr, frameSize: ex.frameSize } });
+                        cls.sampleData.push({
+                            id: Date.now() + i * 1000 + j,
+                            uid: uid,
+                            waveform: makeThumbWaveform(arr, ex.frameSize),
+                            audioBuffer: null,
+                            leftRatio: 0,
+                            rightRatio: 1
+                        });
+                    });
+                    cls.samples = cls.sampleData.length;
+                    classes.push(cls);
+                });
+                while (classes.length < 2) addClass();
+                if (data.name) document.getElementById('model-name').value = data.name;
+                if (data.recordTime > 0) document.getElementById('record-time-input').value = data.recordTime;
+                invalidateModel();
+                renderClasses();
+                updateTrainStatus();
+            } catch (e) {
+                console.error(e);
+                alert(getMsg('AiLearning.retrain_data_missing'));
+            }
+        }
+
         // Initialize immediately
         loadLang();
         applyI18n();
@@ -2511,6 +2695,7 @@
 
         window.addEventListener('load', async () => {
             await initEngine();
+            await restoreRetrainModel();
             updateMicList();
         });
     </script>

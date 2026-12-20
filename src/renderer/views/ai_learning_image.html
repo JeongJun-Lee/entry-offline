@@ -940,6 +940,89 @@
             applyI18n();
         }
 
+        // ---- 내 보관함 모델 재훈련 / 훈련 샘플 저장 ----
+        const RETRAIN_PATH = new URLSearchParams(window.location.search).get('retrain');
+
+        function buildTrainCompleteOptions() {
+            if (!RETRAIN_PATH) return {};
+            return { retrainPath: confirm(getMsg('AiLearning.retrain_overwrite_confirm')) ? RETRAIN_PATH : null };
+        }
+
+        // 저장 용량을 줄이기 위해 긴 변 224px 이하로 줄인 JPEG 로 저장 (MobileNet 입력이 224px)
+        function downscaleDataUrl(dataUrl, maxSide = 224) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+                    const c = document.createElement('canvas');
+                    c.width = Math.max(1, Math.round(img.width * scale));
+                    c.height = Math.max(1, Math.round(img.height * scale));
+                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                    resolve(c.toDataURL('image/jpeg', 0.85));
+                };
+                img.onerror = () => resolve(dataUrl);
+                img.src = dataUrl;
+            });
+        }
+
+        async function getTrainingSamplesExtra() {
+            const out = [];
+            for (const c of classes) {
+                const samples = [];
+                for (const src of c.samples) samples.push(await downscaleDataUrl(src));
+                out.push({ name: c.name, samples });
+            }
+            return { trainingSamples: { classes: out } };
+        }
+
+        function addRestoredSample(cls, dataUrl) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const tfImg = tf.browser.fromPixels(img);
+                    const logits = mobilenetModel.infer(tfImg, true);
+                    embeddingsByClass[cls.id].push(logits.dataSync());
+                    cls.samples.push(dataUrl);
+                    tfImg.dispose();
+                    logits.dispose();
+                    resolve();
+                };
+                img.onerror = () => resolve();
+                img.src = dataUrl;
+            });
+        }
+
+        async function restoreRetrainModel() {
+            if (!RETRAIN_PATH || !window.ipcInvoke || !mobilenetModel) return;
+            try {
+                const r = await window.ipcInvoke('loadAiModel', RETRAIN_PATH);
+                const data = r && r.success ? r.data : null;
+                const saved = data && data.trainingSamples && data.trainingSamples.classes;
+                if (!saved || saved.length === 0) {
+                    alert(getMsg(data ? 'AiLearning.retrain_no_samples' : 'AiLearning.retrain_data_missing'));
+                    return;
+                }
+                classes = [];
+                embeddingsByClass = {};
+                for (const c of saved) {
+                    const cls = { id: generateId(), name: c.name, samples: [], inputMode: 'upload' };
+                    classes.push(cls);
+                    embeddingsByClass[cls.id] = [];
+                    for (const src of (c.samples || [])) await addRestoredSample(cls, src);
+                }
+                while (classes.length < 2) {
+                    classes.push({ id: generateId(), name: `${getMsg('AiLearning.class_placeholder')} ${classes.length + 1}`, samples: [], inputMode: 'none' });
+                }
+                if (data.name) document.getElementById('model-name').value = data.name;
+                invalidateModel();
+                renderClasses();
+                checkTrainingReady();
+            } catch (e) {
+                console.error(e);
+                alert(getMsg('AiLearning.retrain_data_missing'));
+            }
+        }
+
         async function init() {
             setupUI();
 
@@ -952,6 +1035,7 @@
             } catch (e) {
                 console.error("Failed to load TFJS", e);
             }
+            await restoreRetrainModel();
         }
 
         function generateId() {
@@ -1757,7 +1841,7 @@
                     throw new Error('Model is not trained yet.');
                 }
                 if (window.ipcInvoke) {
-                    const res = await window.ipcInvoke('saveAiModel', modelData, undefined, getMsg('AiLearning.export_incompat_warning'));
+                    const res = await window.ipcInvoke('saveAiModel', modelData, undefined, getMsg('AiLearning.export_incompat_warning'), await getTrainingSamplesExtra(), getMsg('AiLearning.export_include_samples'));
                     if (res && res.success) {
                         alert(getMsg('AiLearning.save_model_success'));
                     } else if (res && res.error) {
@@ -1780,7 +1864,8 @@
                     }
 
                     if (window.ipcSend) {
-                        window.ipcSend('trainComplete', modelData);
+                        const extra = await getTrainingSamplesExtra();
+                        window.ipcSend('trainComplete', modelData, { ...buildTrainCompleteOptions(), extra });
                         window.close();
                     } else if (window.opener) {
                         window.opener.postMessage({ type: 'trainComplete', modelData: modelData }, '*');

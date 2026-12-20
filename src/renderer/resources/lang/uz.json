@@ -12924,7 +12924,9 @@
         "cluster_chart_warning_desc": "Modelni to'g'ridan-to'g'ri ish joyingizda tekshiring.",
         "retrain_overwrite_confirm": "Mavjud modelni ustiga yozasizmi?\n[OK] Ustiga yozish / [Bekor qilish] Yangi model sifatida saqlash",
         "retrain_data_missing": "Saqlangan model ma'lumotlarini yuklab bo'lmadi.",
-        "export_incompat_warning": "Bu fayl Entry Offline formatida (.entmo) va onlayn Entry'da ochilmaydi. Davom etasizmi?"
+        "export_incompat_warning": "Bu fayl Entry Offline formatida (.entmo) va onlayn Entry'da ochilmaydi. Davom etasizmi?",
+        "retrain_no_samples": "Bu modelda saqlangan o'quv namunalari yo'q, shuning uchun uni qayta o'rgatib bo'lmaydi.",
+        "export_include_samples": "O'qitish namunalarini kiritish (qayta o'rgatish mumkin, fayl kattaroq)"
     },
     "AiModelSelection": {
         "title": "AI o'rganish modelini tanlang",
@@ -12959,15 +12961,20 @@
         "upload_subtitle": "Loyihangizga tatbiq etish uchun modelni tanlang.",
         "file_upload": "Fayl yuklash",
         "upload_notice_1": ".entmo formatidagi faylni yuklash orqali model qo'shishingiz mumkin.",
-        "upload_notice_2": "Fayl yuklash orqali qo'shilgan modellarni test ma'lumotlari bilan sinab ko'rish yoki loyihalarga tatbiq etish mumkin.",
-        "upload_notice_3": "Eslatma: O'qitish davomida foydalanilgan ma'lumotlarni ko'rib bo'lmaydi yoki qo'shib bo'lmaydi, o'qitish shartlarini qayta o'qitish uchun o'zgartirib bo'lmaydi.",
+        "upload_notice_2": "«Mening modellarim»ga import qilingan modellarni darhol qo'llash yoki o'qitish oynasida qayta o'rgatish mumkin.",
+        "upload_notice_3": "Eslatma: rasm va ovoz modellarini faqat mashq namunalari saqlangan fayl bo'lsa qayta o'rgatish mumkin, fayl avval «Mening modellarim»ga import qilinishi kerak.",
         "my_models_desc": "Loyihangizga tatbiq etish uchun ro'yxatdan modelni tanlang.",
         "confirm_delete": "Ushbu modelni o'chirib tashlamoqchimisiz? Saqlangan model fayli ham o'chiriladi va buni bekor qilib bo'lmaydi.",
         "delete": "O'chirish",
         "no_models": "Saqlangan modellar yo'q.",
         "retrain": "Qayta o'rgatish",
         "online_format_unsupported": "Onlayn Entry model fayllari (.entm) oflayn versiyada qo'llab-quvvatlanmaydi.",
-        "invalid_model_file": "Bu yaroqli oflayn model fayli (.entmo) emas."
+        "invalid_model_file": "Bu yaroqli oflayn model fayli (.entmo) emas.",
+        "import_choice_desc": "Modeldan qanday foydalanasiz? «Mening modellarim»ga import qilsangiz, keyin qo'llash, qayta o'rgatish yoki o'chirish mumkin.",
+        "import_to_library": "«Mening modellarim»ga import qilish (qayta o'rgatish mumkin)",
+        "apply_directly": "Import qilmasdan darhol qo'llash",
+        "import_cancel": "Bekor qilish",
+        "retrain_unavailable": "Bu modelda o'qitish namunalari yo'q, shuning uchun qayta o'rgatib bo'lmaydi."
     },
     "pose_list": {
         "nose": "burun",

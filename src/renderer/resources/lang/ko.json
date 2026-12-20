@@ -4518,7 +4518,9 @@
         "cluster_chart_warning_desc": "작품에서 직접 모델을\n확인해 보세요.",
         "retrain_overwrite_confirm": "기존 모델에 덮어쓰시겠습니까?\n[확인] 덮어쓰기 / [취소] 새 모델로 저장",
         "retrain_data_missing": "저장된 모델 데이터를 불러올 수 없습니다.",
-        "export_incompat_warning": "이 파일은 오프라인 엔트리 전용 형식(.entmo)이라 온라인 엔트리에서는 열 수 없습니다. 계속하시겠습니까?"
+        "export_incompat_warning": "이 파일은 오프라인 엔트리 전용 형식(.entmo)이라 온라인 엔트리에서는 열 수 없습니다. 계속하시겠습니까?",
+        "retrain_no_samples": "이 모델에는 훈련 샘플이 저장되어 있지 않아 재훈련할 수 없습니다.",
+        "export_include_samples": "훈련 샘플 포함 (재훈련 가능, 파일이 커집니다)"
     },
     "AiModelSelection": {
         "title": "학습할 모델 선택하기",
@@ -4553,15 +4555,20 @@
         "upload_subtitle": "작품에 적용할 모델을 선택해 주세요.",
         "file_upload": "파일 업로드",
         "upload_notice_1": "entmo 형식의 파일을 업로드해 모델을 추가할 수 있습니다.",
-        "upload_notice_2": "파일 올리기로 추가한 모델은 테스트 데이터를 넣어 결과를 확인하거나 작품에 적용할 수 있습니다.",
-        "upload_notice_3": "단, 학습 시 사용한 데이터를 확인하거나 추가 입력할 수 없고, 학습 조건 등을 변경해 다시 학습할 수는 없습니다.",
+        "upload_notice_2": "내 모델함에 가져오면 바로 적용하거나 훈련 화면에서 다시 훈련(재훈련)할 수 있습니다.",
+        "upload_notice_3": "단, 이미지·음성 모델은 훈련 샘플이 함께 저장된 파일만 재훈련할 수 있고, 파일에서 불러온 모델도 내 모델함에 가져와야 재훈련할 수 있습니다.",
         "my_models_desc": "저장된 모델 목록에서 작품에 적용할 모델을 선택해 주세요.",
         "confirm_delete": "이 모델을 삭제하시겠습니까? 저장된 모델 파일도 함께 삭제되며 되돌릴 수 없습니다.",
         "delete": "삭제",
         "no_models": "저장된 모델이 없습니다.",
         "retrain": "재훈련",
         "online_format_unsupported": "온라인 엔트리의 모델 파일(.entm)은 오프라인 버전에서 사용할 수 없습니다.",
-        "invalid_model_file": "올바른 오프라인 모델 파일(.entmo)이 아닙니다."
+        "invalid_model_file": "올바른 오프라인 모델 파일(.entmo)이 아닙니다.",
+        "import_choice_desc": "불러온 모델을 어떻게 사용할까요? 내 모델함에 가져오면 나중에 적용·재훈련·삭제를 할 수 있습니다.",
+        "import_to_library": "내 모델함에 가져오기 (재훈련 가능)",
+        "apply_directly": "가져오지 않고 바로 적용",
+        "import_cancel": "취소",
+        "retrain_unavailable": "이 모델에는 훈련 샘플이 없어 재훈련할 수 없습니다."
     },
     "pose_list": {
         "nose": "코",

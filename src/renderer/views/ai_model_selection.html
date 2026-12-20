@@ -202,6 +202,7 @@
         .btn-delete:hover { background: #fff5f5; }
         .btn-retrain { background: #fff; border: 1px solid #4f80ff; color: #4f80ff; }
         .btn-retrain:hover { background: #f0f4ff; }
+        .btn-retrain:disabled { background: #f5f5f5; border-color: #ddd; color: #aaa; cursor: not-allowed; }
 
         .my-model-thumb {
             width: 60px;
@@ -532,8 +533,8 @@
             <div class="notice-item">
                 <div class="notice-icon">!</div>
                 <div>
-                    <span data-i18n="AiModelSelection.upload_notice_2">파일 올리기로 추가한 모델은 테스트 데이터를 넣어 결과를 확인하거나 작품에 적용할 수 있습니다.</span><br/>
-                    <span data-i18n="AiModelSelection.upload_notice_3" style="font-size: 13px; color: #888;">단, 학습 시 사용한 데이터를 확인하거나 추가 입력할 수 없고, 학습 조건 등을 변경해 다시 학습할 수는 없습니다.</span>
+                    <span data-i18n="AiModelSelection.upload_notice_2">내 모델함에 가져오면 바로 적용하거나 훈련 화면에서 다시 훈련(재훈련)할 수 있습니다.</span><br/>
+                    <span data-i18n="AiModelSelection.upload_notice_3" style="font-size: 13px; color: #888;">단, 이미지·음성 모델은 훈련 샘플이 함께 저장된 파일만 재훈련할 수 있고, 파일에서 불러온 모델도 내 모델함에 가져와야 재훈련할 수 있습니다.</span>
                 </div>
             </div>
         </div>
@@ -706,6 +707,8 @@
 
         // 보관함 모델을 해당 학습 화면으로 불러와 재훈련한다
         const RETRAIN_VIEWS = {
+            'image': 'ai_learning_image.html',
+            'speech': 'ai_learning_speech.html',
             'text': 'ai_learning_text.html',
             'number_knn': 'ai_learning_number_knn.html',
             'regression': 'ai_learning_regression.html',
@@ -714,6 +717,9 @@
             'logistic': 'ai_learning_logistic.html',
             'tree': 'ai_learning_tree.html'
         };
+
+        // 훈련 샘플이 함께 저장된 모델만 재훈련할 수 있는 종류
+        const SAMPLE_REQUIRED_TYPES = ['image', 'speech'];
 
         function retrainMyModel(encodedPath, type) {
             const view = RETRAIN_VIEWS[type];
@@ -781,7 +787,9 @@
                                 <div class="my-model-meta">${escapeHtml(model.type)} • ${dateStr}</div>
                             </div>
                             <div class="my-model-actions">
-                                ${RETRAIN_VIEWS[model.type] ? `<button class="my-model-btn btn-retrain" onclick="retrainMyModel('${encodedPath}', '${escapeHtml(model.type)}')">${getMsg('AiModelSelection.retrain')}</button>` : ''}
+                                ${RETRAIN_VIEWS[model.type] ? ((!SAMPLE_REQUIRED_TYPES.includes(model.type) || model.hasSamples)
+                                    ? `<button class="my-model-btn btn-retrain" onclick="retrainMyModel('${encodedPath}', '${escapeHtml(model.type)}')">${getMsg('AiModelSelection.retrain')}</button>`
+                                    : `<button class="my-model-btn btn-retrain" disabled title="${escapeHtml(getMsg('AiModelSelection.retrain_unavailable'))}">${getMsg('AiModelSelection.retrain')}</button>`) : ''}
                                 <button class="my-model-btn btn-delete" onclick="deleteMyModel('${encodedPath}')">${getMsg('AiModelSelection.delete')}</button>
                             </div>
                         `;
@@ -801,6 +809,7 @@
                     const result = await window.ipcInvoke('loadAiModel', filePath);
                     if (result && result.success && result.data) {
                         const modelData = result.data;
+                        delete modelData.trainingSamples; // 재훈련용 샘플은 에디터로 보내지 않는다
                         if (window.ipcSend) {
                             window.ipcSend('trainComplete', modelData, { skipAutoSave: true });
                             window.close();
@@ -833,26 +842,65 @@
         }
 
         async function loadModelFile() {
-            if (window.ipcInvoke) {
-                try {
-                    const result = await window.ipcInvoke('loadAiModel');
-                    if (result && result.success && result.data) {
-                        const modelData = result.data;
-                        if (window.ipcSend) {
-                            window.ipcSend('trainComplete', modelData, { skipAutoSave: true });
-                            window.close();
-                        } else if (window.opener) {
-                            window.opener.postMessage({ type: 'trainComplete', modelData }, '*');
-                            window.close();
-                        }
-                    } else if (result && result.error) {
-                        alert(loadErrorMessage(result));
-                    }
-                } catch (e) {
-                    console.error(e);
-                    alert('Error: ' + e.message);
+            if (!window.ipcInvoke) return;
+            try {
+                const result = await window.ipcInvoke('loadAiModel');
+                if (result && result.success && result.data) {
+                    showImportChoice(result);
+                } else if (result && result.error) {
+                    alert(loadErrorMessage(result));
                 }
+            } catch (e) {
+                console.error(e);
+                alert('Error: ' + e.message);
             }
+        }
+
+        function closeImportChoice() {
+            const el = document.getElementById('import-choice-overlay');
+            if (el) el.remove();
+        }
+
+        // 불러온 파일을 어떻게 처리할지 선택 (모델함에 가져오기 / 바로 적용)
+        function showImportChoice(result) {
+            closeImportChoice();
+            const overlay = document.createElement('div');
+            overlay.id = 'import-choice-overlay';
+            overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:9999;';
+            overlay.innerHTML = `
+                <div style="background:#fff;border-radius:12px;padding:28px 32px;width:420px;max-width:90%;box-shadow:0 8px 30px rgba(0,0,0,.2);">
+                    <div style="font-size:17px;font-weight:700;margin-bottom:8px;">${escapeHtml(result.data.name || '')}</div>
+                    <div style="font-size:14px;color:#666;margin-bottom:20px;line-height:1.5;">${escapeHtml(getMsg('AiModelSelection.import_choice_desc'))}</div>
+                    <div style="display:flex;flex-direction:column;gap:10px;">
+                        <button id="import-btn-library" class="btn-retrain" style="padding:12px;font-size:14px;">${escapeHtml(getMsg('AiModelSelection.import_to_library'))}</button>
+                        <button id="import-btn-apply" style="padding:12px;font-size:14px;border:1px solid #ccc;background:#fff;border-radius:6px;cursor:pointer;">${escapeHtml(getMsg('AiModelSelection.apply_directly'))}</button>
+                        <button id="import-btn-cancel" style="padding:8px;font-size:13px;border:none;background:none;color:#888;cursor:pointer;">${escapeHtml(getMsg('AiModelSelection.import_cancel'))}</button>
+                    </div>
+                </div>`;
+            document.body.appendChild(overlay);
+            document.getElementById('import-btn-cancel').onclick = closeImportChoice;
+            document.getElementById('import-btn-library').onclick = async () => {
+                const res = await window.ipcInvoke('importAiModel', result.filePath);
+                closeImportChoice();
+                if (res && res.success) {
+                    switchMainTab('my_models');
+                    loadMyModels();
+                } else {
+                    alert(loadErrorMessage(res || {}));
+                }
+            };
+            document.getElementById('import-btn-apply').onclick = () => {
+                const modelData = result.data;
+                delete modelData.trainingSamples; // 재훈련용 샘플은 에디터로 보내지 않는다
+                closeImportChoice();
+                if (window.ipcSend) {
+                    window.ipcSend('trainComplete', modelData, { skipAutoSave: true });
+                    window.close();
+                } else if (window.opener) {
+                    window.opener.postMessage({ type: 'trainComplete', modelData }, '*');
+                    window.close();
+                }
+            };
         }
     </script>
 </body>

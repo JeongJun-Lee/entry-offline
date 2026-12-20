@@ -12920,7 +12920,9 @@
         "cluster_chart_warning_desc": "Check the model directly in your workspace.",
         "retrain_overwrite_confirm": "Overwrite the existing model?\n[OK] Overwrite / [Cancel] Save as a new model",
         "retrain_data_missing": "Could not load the saved model data.",
-        "export_incompat_warning": "This file uses the Entry Offline format (.entmo) and cannot be opened in online Entry. Continue?"
+        "export_incompat_warning": "This file uses the Entry Offline format (.entmo) and cannot be opened in online Entry. Continue?",
+        "retrain_no_samples": "This model has no saved training samples, so it cannot be retrained.",
+        "export_include_samples": "Include training samples (allows retraining, larger file)"
     },
     "AiModelSelection": {
         "title": "Select AI Learning Model",
@@ -12955,15 +12957,20 @@
         "upload_subtitle": "Please select a model to apply to your project.",
         "file_upload": "File Upload",
         "upload_notice_1": "You can add a model by uploading an .entmo format file.",
-        "upload_notice_2": "Models added via file upload can be tested with test data or applied to projects.",
-        "upload_notice_3": "Note: You cannot check or add more data used during training, and training conditions cannot be changed for re-training.",
+        "upload_notice_2": "Models imported to My Models can be applied right away or retrained in the training screen.",
+        "upload_notice_3": "Note: image and speech models can be retrained only if the file contains the training samples, and a file must be imported to My Models first.",
         "my_models_desc": "Please select a model from the list to apply to your project.",
         "confirm_delete": "Are you sure you want to delete this model? The saved model file will also be deleted and this cannot be undone.",
         "delete": "Delete",
         "no_models": "Saqlanǵan modeller joq.",
         "retrain": "Retrain",
         "online_format_unsupported": "Online Entry model files (.entm) are not supported in the offline version.",
-        "invalid_model_file": "This is not a valid offline model file (.entmo)."
+        "invalid_model_file": "This is not a valid offline model file (.entmo).",
+        "import_choice_desc": "How would you like to use this model? Importing it to My Models lets you apply, retrain or delete it later.",
+        "import_to_library": "Import to My Models (retrain available)",
+        "apply_directly": "Apply directly without importing",
+        "import_cancel": "Cancel",
+        "retrain_unavailable": "This model has no training samples, so it cannot be retrained."
     },
     "pose_list": {
         "nose": "Murın",

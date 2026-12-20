@@ -15,11 +15,18 @@ const logger = createLogger('main/ipcMainHelper.ts');
 /** 오프라인 전용 모델 파일 포맷 (온라인 엔트리의 .entm 과 호환되지 않음) */
 const MODEL_FILE_EXT = 'entmo';
 const MODEL_FILE_FORMAT = 'entry-offline-model';
-const MODEL_FILE_FORMAT_VERSION = 1;
-const withFormatMarker = (modelData: any) => ({
+const MODEL_FILE_FORMAT_VERSION = 1; // 기본 포맷
+const MODEL_FILE_FORMAT_VERSION_WITH_SAMPLES = 2; // 재훈련용 훈련 샘플(trainingSamples) 포함 (이미지·음성)
+const MODEL_FILE_MAX_SUPPORTED_VERSION = 2;
+/**
+ * 저장용 데이터에 포맷 마커를 붙인다. extra(훈련 샘플 등)는 파일에만 병합되고
+ * 에디터로 전달되는 modelData 에는 포함되지 않는다.
+ */
+const withFormatMarker = (modelData: any, extra?: any) => ({
     ...modelData,
+    ...(extra || {}),
     format: MODEL_FILE_FORMAT,
-    formatVersion: MODEL_FILE_FORMAT_VERSION,
+    formatVersion: extra && extra.trainingSamples ? MODEL_FILE_FORMAT_VERSION_WITH_SAMPLES : MODEL_FILE_FORMAT_VERSION,
 });
 /**
  * ipc process 의 이벤트를 등록한다.
@@ -66,8 +73,9 @@ new (class {
         ipcMain.handle('loadAiModel', this.loadAiModel.bind(this));
         ipcMain.handle('getMyModels', this.getMyModels.bind(this));
         ipcMain.handle('deleteMyModel', this.deleteMyModel.bind(this));
+        ipcMain.handle('importAiModel', this.importAiModel.bind(this));
 
-        ipcMain.on('trainComplete', (event, modelData, options?: { skipAutoSave?: boolean; retrainPath?: string | null }) => {
+        ipcMain.on('trainComplete', (event, modelData, options?: { skipAutoSave?: boolean; retrainPath?: string | null; extra?: any }) => {
             const { BrowserWindow } = require('electron');
             const allWindows = BrowserWindow.getAllWindows();
 
@@ -93,7 +101,7 @@ new (class {
 
             // 코드창에 적용된 모델은 내 보관함에 자동 저장한다 (보관함/파일에서 불러온 경우는 제외)
             if (!options?.skipAutoSave) {
-                this.autoSaveAiModel(modelData, options?.retrainPath || undefined);
+                this.autoSaveAiModel(modelData, options?.retrainPath || undefined, options?.extra);
             }
         });
 
@@ -604,7 +612,7 @@ new (class {
      * 적용된 모델을 userData/ai_models 에 저장하고 보관함 목록에 등록한다.
      * overwritePath 가 앱 관리 폴더 안의 파일이면 같은 파일을 덮어쓴다(재훈련).
      */
-    private autoSaveAiModel(modelData: any, overwritePath?: string) {
+    private autoSaveAiModel(modelData: any, overwritePath?: string, extra?: any) {
         const fs = require('fs');
         try {
             if (!modelData || typeof modelData !== 'object' || !modelData.type) return;
@@ -629,7 +637,7 @@ new (class {
                 filePath = path.join(dir, `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${MODEL_FILE_EXT}`);
             }
 
-            const toSave = withFormatMarker({ ...modelData, name });
+            const toSave = withFormatMarker({ ...modelData, name }, extra);
             fs.writeFileSync(filePath, JSON.stringify(toSave));
             myModels.unshift({
                 name,
@@ -637,6 +645,7 @@ new (class {
                 filePath,
                 timestamp: Date.now(),
                 managed: true,
+                hasSamples: !!(extra && extra.trainingSamples),
             });
             this.writeMyModels(myModels);
         } catch (e: any) {
@@ -680,22 +689,27 @@ new (class {
      * 파일로 내보내기: 사용자가 고른 위치에 .entmo 를 저장한다 (보관함에는 등록하지 않음)
      * warningMessage 가 있으면 저장 전에 온라인 엔트리 비호환 안내를 보여주고 확인을 받는다.
      */
-    async saveAiModel(event: IpcMainInvokeEvent, modelData: any, defaultName?: string, warningMessage?: string) {
+    async saveAiModel(event: IpcMainInvokeEvent, modelData: any, defaultName?: string, warningMessage?: string, extra?: any, includeSamplesLabel?: string) {
         const { dialog } = require('electron');
         const fs = require('fs');
         try {
             const baseName = String(defaultName || modelData?.name || 'model')
                 .replace(/[\\/:*?"<>|]/g, '_')
                 .trim() || 'model';
+            let saveExtra = extra;
             if (warningMessage) {
-                const { response } = await dialog.showMessageBox({
+                // 훈련 샘플이 있는 경우에만 '샘플 포함' 체크박스를 보여준다 (기본 체크)
+                const askSamples = !!(extra && extra.trainingSamples && includeSamplesLabel);
+                const { response, checkboxChecked } = await dialog.showMessageBox({
                     type: 'warning',
                     message: warningMessage,
                     buttons: ['OK', 'Cancel'],
                     defaultId: 0,
                     cancelId: 1,
+                    ...(askSamples ? { checkboxLabel: includeSamplesLabel, checkboxChecked: true } : {}),
                 });
                 if (response !== 0) return { success: false, canceled: true };
+                if (askSamples && !checkboxChecked) saveExtra = undefined;
             }
             const { filePath } = await dialog.showSaveDialog({
                 title: 'Save AI Model',
@@ -704,12 +718,26 @@ new (class {
             });
 
             if (filePath) {
-                fs.writeFileSync(filePath, JSON.stringify(withFormatMarker(modelData)));
+                fs.writeFileSync(filePath, JSON.stringify(withFormatMarker(modelData, saveExtra)));
                 return { success: true, filePath };
             }
             return { success: false, canceled: true };
         } catch (e: any) {
             logger.error(`saveAiModel failed: ${e}`);
+            return { success: false, error: e.message };
+        }
+    }
+
+    /** 외부 .entmo 파일을 앱 관리 폴더로 복사하고 내 모델함에 등록한다 */
+    async importAiModel(event: IpcMainInvokeEvent, filePath: string) {
+        try {
+            const loaded = await this.loadAiModel(event, filePath);
+            if (!loaded.success || !loaded.data) return loaded;
+            const { trainingSamples, ...modelData } = loaded.data;
+            this.autoSaveAiModel(modelData, undefined, trainingSamples ? { trainingSamples } : undefined);
+            return { success: true };
+        } catch (e: any) {
+            logger.error(`importAiModel failed: ${e}`);
             return { success: false, error: e.message };
         }
     }
@@ -746,11 +774,12 @@ new (class {
                     return { success: false, errorCode: 'INVALID_FORMAT', error: 'Invalid model file' };
                 }
                 // format 마커가 없는 평문 JSON(이전 빌드의 .entm)은 허용, 있으면 값이 일치해야 한다
-                const markerOk = data && (data.format === undefined || data.format === MODEL_FILE_FORMAT);
+                const markerOk = data && (data.format === undefined || (data.format === MODEL_FILE_FORMAT
+                    && Number(data.formatVersion) <= MODEL_FILE_MAX_SUPPORTED_VERSION));
                 if (!data || typeof data !== 'object' || !data.type || !markerOk) {
                     return { success: false, errorCode: 'INVALID_FORMAT', error: 'Invalid model file (missing model type)' };
                 }
-                return { success: true, data };
+                return { success: true, data, filePath: selectedPath };
             }
             return { success: false, canceled: true };
         } catch (e: any) {
