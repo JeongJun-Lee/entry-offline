@@ -670,7 +670,7 @@
 
     <div class="top-section">
         <div class="top-info">
-            <span class="tutorial-link" id="view-tutorial">튜토리얼 보기</span>
+            <span class="tutorial-link" id="view-tutorial" onclick="window.open('https://docs.playentry.org/user/block_model_image.html', '_blank')">튜토리얼 보기</span>
         </div>
         <div style="display: flex; gap: 16px; align-items: flex-end; margin-bottom: 12px;">
             <div class="model-name-wrapper">
@@ -1757,7 +1757,7 @@
                     throw new Error('Model is not trained yet.');
                 }
                 if (window.ipcInvoke) {
-                    const res = await window.ipcInvoke('saveAiModel', modelData);
+                    const res = await window.ipcInvoke('saveAiModel', modelData, undefined, getMsg('AiLearning.export_incompat_warning'));
                     if (res && res.success) {
                         alert(getMsg('AiLearning.save_model_success'));
                     } else if (res && res.error) {

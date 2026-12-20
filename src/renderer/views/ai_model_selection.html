@@ -200,6 +200,8 @@
         .my-model-btn { padding: 6px 16px; border-radius: 4px; font-size: 13px; font-weight: bold; border: none; cursor: pointer; }
         .btn-delete { background: #fff; border: 1px solid #fa5252; color: #fa5252; }
         .btn-delete:hover { background: #fff5f5; }
+        .btn-retrain { background: #fff; border: 1px solid #4f80ff; color: #4f80ff; }
+        .btn-retrain:hover { background: #f0f4ff; }
 
         .my-model-thumb {
             width: 60px;
@@ -525,7 +527,7 @@
         <div class="upload-notices">
             <div class="notice-item">
                 <div class="notice-icon">!</div>
-                <div data-i18n="AiModelSelection.upload_notice_1">entm 형식의 파일을 업로드해 모델을 추가할 수 있습니다.</div>
+                <div data-i18n="AiModelSelection.upload_notice_1">entmo 형식의 파일을 업로드해 모델을 추가할 수 있습니다.</div>
             </div>
             <div class="notice-item">
                 <div class="notice-icon">!</div>
@@ -692,6 +694,45 @@
             }
         }
 
+        function loadErrorMessage(result) {
+            if (result.errorCode === 'ONLINE_FORMAT') return getMsg('AiModelSelection.online_format_unsupported');
+            if (result.errorCode === 'INVALID_FORMAT') return getMsg('AiModelSelection.invalid_model_file');
+            return 'Error loading model: ' + result.error;
+        }
+
+        function escapeHtml(str) {
+            return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        // 보관함 모델을 해당 학습 화면으로 불러와 재훈련한다
+        const RETRAIN_VIEWS = {
+            'text': 'ai_learning_text.html',
+            'number_knn': 'ai_learning_number_knn.html',
+            'regression': 'ai_learning_regression.html',
+            'cluster': 'ai_learning_cluster.html',
+            'svm': 'ai_learning_svm.html',
+            'logistic': 'ai_learning_logistic.html',
+            'tree': 'ai_learning_tree.html'
+        };
+
+        function retrainMyModel(encodedPath, type) {
+            const view = RETRAIN_VIEWS[type];
+            if (!view) {
+                alert(getMsg('AiModelSelection.not_supported'));
+                return;
+            }
+            const urlParams = new URLSearchParams(window.location.search);
+            let lang = urlParams.get('lang');
+            if (!lang) {
+                try {
+                    const rawPersist = localStorage.getItem('persist:storage');
+                    if (rawPersist) lang = JSON.parse(JSON.parse(rawPersist).persist).lang;
+                } catch (e) { /* ignore */ }
+            }
+            lang = lang || 'ko';
+            window.location.href = `${view}?lang=${lang}&retrain=${encodedPath}`;
+        }
+
         async function loadMyModels() {
             const container = document.getElementById('my-models-container');
             if (window.ipcInvoke) {
@@ -717,11 +758,14 @@
 
                     container.innerHTML = '';
                     models.forEach(model => {
-                        const dateStr = new Date(model.timestamp).toLocaleString();
+                        // OS 로케일(예: 한국어 '오전')을 따르지 않도록 언어 중립 형식 사용
+                        const d = new Date(model.timestamp);
+                        const p2 = (n) => String(n).padStart(2, '0');
+                        const dateStr = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
                         const item = document.createElement('div');
                         item.className = 'my-model-item';
                         item.onclick = (e) => {
-                            if (e.target.closest('.btn-delete')) return;
+                            if (e.target.closest('.btn-delete') || e.target.closest('.btn-retrain')) return;
                             loadSpecificModel(model.filePath);
                         };
                         
@@ -733,10 +777,11 @@
                                 ${iconInfo.svg}
                             </div>
                             <div class="my-model-info">
-                                <div class="my-model-name">${model.name}</div>
-                                <div class="my-model-meta">${model.type} • ${dateStr}</div>
+                                <div class="my-model-name">${escapeHtml(model.name)}</div>
+                                <div class="my-model-meta">${escapeHtml(model.type)} • ${dateStr}</div>
                             </div>
                             <div class="my-model-actions">
+                                ${RETRAIN_VIEWS[model.type] ? `<button class="my-model-btn btn-retrain" onclick="retrainMyModel('${encodedPath}', '${escapeHtml(model.type)}')">${getMsg('AiModelSelection.retrain')}</button>` : ''}
                                 <button class="my-model-btn btn-delete" onclick="deleteMyModel('${encodedPath}')">${getMsg('AiModelSelection.delete')}</button>
                             </div>
                         `;
@@ -757,14 +802,14 @@
                     if (result && result.success && result.data) {
                         const modelData = result.data;
                         if (window.ipcSend) {
-                            window.ipcSend('trainComplete', modelData);
+                            window.ipcSend('trainComplete', modelData, { skipAutoSave: true });
                             window.close();
                         } else if (window.opener) {
                             window.opener.postMessage({ type: 'trainComplete', modelData }, '*');
                             window.close();
                         }
                     } else if (result && result.error) {
-                        alert('Error loading model: ' + result.error);
+                        alert(loadErrorMessage(result));
                     }
                 } catch (e) {
                     console.error(e);
@@ -794,14 +839,14 @@
                     if (result && result.success && result.data) {
                         const modelData = result.data;
                         if (window.ipcSend) {
-                            window.ipcSend('trainComplete', modelData);
+                            window.ipcSend('trainComplete', modelData, { skipAutoSave: true });
                             window.close();
                         } else if (window.opener) {
                             window.opener.postMessage({ type: 'trainComplete', modelData }, '*');
                             window.close();
                         }
                     } else if (result && result.error) {
-                        alert('Error loading model: ' + result.error);
+                        alert(loadErrorMessage(result));
                     }
                 } catch (e) {
                     console.error(e);

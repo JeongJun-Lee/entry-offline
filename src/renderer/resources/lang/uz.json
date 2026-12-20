@@ -6984,7 +6984,9 @@
         "sound_loading": "Ovoz yuklanmoqda",
         "lecture_header_restart_msg": "Do you want to restart from the beginning?",
         "ai_utilize_train_pop_error": "The model applied to the project has been deactivated or deleted.",
-        "uzbek_tts_fallback": "Server ishlamayapti, ichki ovozdan foydalaniladi."
+        "uzbek_tts_fallback": "Server ishlamayapti, ichki ovozdan foydalaniladi.",
+        "internet_required": "Bu blok internet aloqasini talab qiladi. Internet aloqasini tekshirib, qaytadan ishga tushiring.",
+        "server_error": "Serverda xatolik yuz berdi, shuning uchun bu blokni ishga tushirib bo'lmaydi. Birozdan so'ng qayta urinib ko'ring."
     },
     "Users": {
         "auth_failed": "Authentication failed",
@@ -12763,8 +12765,8 @@
         "upload_box_text": "Faylni yuklash",
         "classification_result": "Tasniflash natijasi: ",
         "apply": "Tatbiq etish",
-        "save_model": "Modelni saqlash",
-        "save_model_success": "Model muvaffaqiyatli saqlandi.",
+        "save_model": "Modelni faylga eksport qilish",
+        "save_model_success": "Model fayli eksport qilindi.",
         "unknown": "Noma'lum",
         "model_load_success_title": "Model muvaffaqiyatli yuklandi",
         "model_load_success_msg": "Model ish joyiga muvaffaqiyatli yuklandi.",
@@ -12919,7 +12921,10 @@
         "cluster_title": "Klasterlash: Raqamli (k-Means) modelini o'rgatish",
         "centriod_postfix": " niki",
         "cluster_chart_warning": "2D koordinata tekisligi grafigi faqatgina\n2 ta asosiy xususiyat mavjud bo'lganda ko'rsatilishi mumkin.",
-        "cluster_chart_warning_desc": "Modelni to'g'ridan-to'g'ri ish joyingizda tekshiring."
+        "cluster_chart_warning_desc": "Modelni to'g'ridan-to'g'ri ish joyingizda tekshiring.",
+        "retrain_overwrite_confirm": "Mavjud modelni ustiga yozasizmi?\n[OK] Ustiga yozish / [Bekor qilish] Yangi model sifatida saqlash",
+        "retrain_data_missing": "Saqlangan model ma'lumotlarini yuklab bo'lmadi.",
+        "export_incompat_warning": "Bu fayl Entry Offline formatida (.entmo) va onlayn Entry'da ochilmaydi. Davom etasizmi?"
     },
     "AiModelSelection": {
         "title": "AI o'rganish modelini tanlang",
@@ -12949,17 +12954,20 @@
         "not_supported": "Ushbu modelni o'rgatish oflayn versiyada hali qo'llab-quvvatlanmaydi.",
         "upload_file": "Fayl yuklash",
         "my_models": "Mening modellarim",
-        "upload_desc": "Saqlangan model (.entm) faylini yuklang.",
+        "upload_desc": "Saqlangan model (.entmo) faylini yuklang.",
         "load_model_btn": "Ma'lumotlarni yuklash",
         "upload_subtitle": "Loyihangizga tatbiq etish uchun modelni tanlang.",
         "file_upload": "Fayl yuklash",
-        "upload_notice_1": ".entm formatidagi faylni yuklash orqali model qo'shishingiz mumkin.",
+        "upload_notice_1": ".entmo formatidagi faylni yuklash orqali model qo'shishingiz mumkin.",
         "upload_notice_2": "Fayl yuklash orqali qo'shilgan modellarni test ma'lumotlari bilan sinab ko'rish yoki loyihalarga tatbiq etish mumkin.",
         "upload_notice_3": "Eslatma: O'qitish davomida foydalanilgan ma'lumotlarni ko'rib bo'lmaydi yoki qo'shib bo'lmaydi, o'qitish shartlarini qayta o'qitish uchun o'zgartirib bo'lmaydi.",
         "my_models_desc": "Loyihangizga tatbiq etish uchun ro'yxatdan modelni tanlang.",
-        "confirm_delete": "Ushbu modelni o'chirib tashlamoqchimisiz? (U faqat ushbu ro'yxatdan o'chiriladi.)",
+        "confirm_delete": "Ushbu modelni o'chirib tashlamoqchimisiz? Saqlangan model fayli ham o'chiriladi va buni bekor qilib bo'lmaydi.",
         "delete": "O'chirish",
-        "no_models": "Saqlangan modellar yo'q."
+        "no_models": "Saqlangan modellar yo'q.",
+        "retrain": "Qayta o'rgatish",
+        "online_format_unsupported": "Onlayn Entry model fayllari (.entm) oflayn versiyada qo'llab-quvvatlanmaydi.",
+        "invalid_model_file": "Bu yaroqli oflayn model fayli (.entmo) emas."
     },
     "pose_list": {
         "nose": "burun",

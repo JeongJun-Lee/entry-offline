@@ -6984,7 +6984,9 @@
         "sound_loading": "Loading sound",
         "lecture_header_restart_msg": "Do you want to restart from the beginning?",
         "ai_utilize_train_pop_error": "The model applied to the project has been deactivated or deleted.",
-        "uzbek_tts_fallback": "The server is not responding, using local voice instead."
+        "uzbek_tts_fallback": "The server is not responding, using local voice instead.",
+        "internet_required": "Этому блоку требуется подключение к интернету. Проверьте подключение и запустите снова.",
+        "server_error": "На сервере произошла ошибка, поэтому этот блок не может быть выполнен. Повторите попытку позже."
     },
     "Users": {
         "auth_failed": "Authentication failed",
@@ -12763,8 +12765,8 @@
         "upload_box_text": "Загрузка файла",
         "classification_result": "Результат классификации: ",
         "apply": "Применить",
-        "save_model": "Сохранить модель",
-        "save_model_success": "Модель успешно сохранена.",
+        "save_model": "Экспортировать модель в файл",
+        "save_model_success": "Файл модели экспортирован.",
         "unknown": "Неизвестно",
         "view_tutorial": "Просмотреть руководство",
         "model_name_placeholder": "Новая модель",
@@ -12915,7 +12917,10 @@
         "cluster_title": "Кластеризация: Обучение модели числовых данных (k-средних)",
         "centriod_postfix": "'s",
         "cluster_chart_warning": "График на 2D плоскости координат может быть отображен только при наличии ровно 2 основных признаков.",
-        "cluster_chart_warning_desc": "Проверьте модель непосредственно в своем рабочем пространстве."
+        "cluster_chart_warning_desc": "Проверьте модель непосредственно в своем рабочем пространстве.",
+        "retrain_overwrite_confirm": "Перезаписать существующую модель?\n[OK] Перезаписать / [Отмена] Сохранить как новую модель",
+        "retrain_data_missing": "Не удалось загрузить сохранённые данные модели.",
+        "export_incompat_warning": "Этот файл имеет формат Entry Offline (.entmo) и не открывается в онлайн-версии Entry. Продолжить?"
     },
     "AiModelSelection": {
         "title": "Выберите модель обучения ИИ",
@@ -12945,17 +12950,20 @@
         "not_supported": "Обучение этой модели еще не поддерживается в офлайн-версии.",
         "upload_file": "Загрузить файл",
         "my_models": "Мои модели",
-        "upload_desc": "Загрузить сохраненный файл модели (.entm).",
+        "upload_desc": "Загрузить сохраненный файл модели (.entmo).",
         "load_model_btn": "Загрузить данные",
         "upload_subtitle": "Пожалуйста, выберите модель для применения в вашем проекте.",
         "file_upload": "Загрузка файла",
-        "upload_notice_1": "Вы можете добавить модель, загрузив файл формата .entm.",
+        "upload_notice_1": "Вы можете добавить модель, загрузив файл формата .entmo.",
         "upload_notice_2": "Модели, добавленные через загрузку файла, могут быть протестированы с тестовыми данными или применены к проектам.",
         "upload_notice_3": "Примечание: Вы не можете проверять или добавлять дополнительные данные, использованные во время обучения, и условия обучения не могут быть изменены для переобучения.",
         "my_models_desc": "Пожалуйста, выберите модель из списка для применения в вашем проекте.",
-        "confirm_delete": "Вы уверены, что хотите удалить эту модель? (Она будет удалена только из этого списка.)",
+        "confirm_delete": "Вы уверены, что хотите удалить эту модель? Сохранённый файл модели также будет удалён, это действие нельзя отменить.",
         "delete": "Удалить",
-        "no_models": "Нет сохраненных моделей."
+        "no_models": "Нет сохраненных моделей.",
+        "retrain": "Переобучить",
+        "online_format_unsupported": "Файлы моделей онлайн-версии Entry (.entm) не поддерживаются в офлайн-версии.",
+        "invalid_model_file": "Это не допустимый файл офлайн-модели (.entmo)."
     },
     "pose_list": {
         "nose": "нос",

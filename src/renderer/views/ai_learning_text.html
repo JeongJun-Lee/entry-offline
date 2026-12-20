@@ -574,7 +574,7 @@
     </nav>
     <div class="top-section">
         <div class="top-info">
-            <span class="tutorial-link" id="view-tutorial" data-i18n="AiLearning.view_tutorial">튜토리얼 보기</span>
+            <span class="tutorial-link" id="view-tutorial" data-i18n="AiLearning.view_tutorial" onclick="window.open('https://docs.playentry.org/user/block_model_text.html', '_blank')">튜토리얼 보기</span>
         </div>
         <div class="model-name-wrapper">
             <input type="text" class="model-name-input" id="model-name" data-i18n-placeholder="AiLearning.model_name_placeholder" placeholder="새로운 모델">
@@ -919,10 +919,52 @@
             addClass();
         }
 
-        function setupUI() {
+        // ---- 내 보관함 모델 재훈련 ----
+        const RETRAIN_PATH = new URLSearchParams(window.location.search).get('retrain');
+
+        function buildTrainCompleteOptions() {
+            if (!RETRAIN_PATH) return {};
+            return { retrainPath: confirm(getMsg('AiLearning.retrain_overwrite_confirm')) ? RETRAIN_PATH : null };
+        }
+
+        // 저장된 클래스/샘플을 복원한다. 성공하면 true
+        async function restoreRetrainModel() {
+            if (!RETRAIN_PATH || !window.ipcInvoke) return false;
+            try {
+                const r = await window.ipcInvoke('loadAiModel', RETRAIN_PATH);
+                const data = r && r.success ? r.data : null;
+                if (data && Array.isArray(data.classes) && data.classes.length > 0) {
+                    classes = data.classes.map((c, i) => ({
+                        id: Date.now().toString() + Math.random().toString(36).substr(2, 5) + i,
+                        name: c.name,
+                        samples: Array.isArray(c.samples) ? c.samples.slice() : []
+                    }));
+                    while (classes.length < 2) {
+                        classes.push({
+                            id: Date.now().toString() + Math.random().toString(36).substr(2, 5) + classes.length,
+                            name: `${getMsg('AiLearning.class_placeholder')} ${classes.length + 1}`,
+                            samples: []
+                        });
+                    }
+                    if (data.name) document.getElementById('model-name').value = data.name;
+                    renderClasses();
+                    updateTrainStatus();
+                    return true;
+                }
+            } catch (e) {
+                console.error(e);
+            }
+            alert(getMsg('AiLearning.retrain_data_missing'));
+            return false;
+        }
+
+        let setupDone = false;
+        async function setupUI() {
             loadLang();
             applyI18n();
-            initApp();
+            if (setupDone) return;
+            setupDone = true;
+            if (!(await restoreRetrainModel())) initApp();
         }
 
         function addClass() {
@@ -1219,7 +1261,7 @@
             if (!modelData) return;
             if (window.ipcInvoke) {
                 try {
-                    const res = await window.ipcInvoke('saveAiModel', modelData);
+                    const res = await window.ipcInvoke('saveAiModel', modelData, undefined, getMsg('AiLearning.export_incompat_warning'));
                     if (res && res.success) {
                         alert(getMsg('AiLearning.save_model_success'));
                     } else if (res && res.error) {
@@ -1238,7 +1280,7 @@
             const modelData = getExportModelData();
             if (!modelData) return;
 
-            if (window.ipcSend) { window.ipcSend('trainComplete', modelData); window.close(); } else if (window.opener) {
+            if (window.ipcSend) { window.ipcSend('trainComplete', modelData, buildTrainCompleteOptions()); window.close(); } else if (window.opener) {
                 window.opener.postMessage({
                     type: 'trainComplete',
                     modelData: modelData

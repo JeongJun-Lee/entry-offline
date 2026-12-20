@@ -631,7 +631,7 @@
 
     <main>
         <div class="top-info">
-            <span class="tutorial-link" id="view-tutorial" data-i18n="AiLearning.view_tutorial">튜토리얼 보기</span>
+            <span class="tutorial-link" id="view-tutorial" data-i18n="AiLearning.view_tutorial" onclick="window.open('https://docs.playentry.org/user/block_model_clustering.html', '_blank')">튜토리얼 보기</span>
         </div>
 
         <div class="model-name-wrapper">
@@ -1092,7 +1092,7 @@
             return foundTables;
         }
 
-        window.refreshTables = async function () { tables = await loadTables(); renderTableSelect(); };
+        window.refreshTables = async function () { tables = mergeRetrainTable(await loadTables()); renderTableSelect(); };
 
         function updateKValue(delta) {
             const input = document.getElementById('k-value');
@@ -1450,6 +1450,10 @@
                     fields: tables[selectedTableIndex].fields,
                     data: tables[selectedTableIndex].data,
                     select: [sortedAttrs, []]
+                },
+                params: {
+                    k: kValue,
+                    centroidType: centroidType
                 }
             };
         }
@@ -1458,7 +1462,7 @@
             const modelData = getExportModelData();
             if (window.ipcInvoke) {
                 try {
-                    const res = await window.ipcInvoke('saveAiModel', modelData);
+                    const res = await window.ipcInvoke('saveAiModel', modelData, undefined, getMsg('AiLearning.export_incompat_warning'));
                     if (res && res.success) {
                         alert(getMsg('AiLearning.save_model_success'));
                     } else if (res && res.error) {
@@ -1474,7 +1478,7 @@
             const modelData = getExportModelData();
 
             if (window.ipcSend) {
-                window.ipcSend('trainComplete', modelData);
+                window.ipcSend('trainComplete', modelData, buildTrainCompleteOptions());
                 window.close();
             } else if (window.opener) {
                 window.opener.postMessage({
@@ -1484,6 +1488,57 @@
                 window.close();
             }
         };
+
+        // ---- 내 보관함 모델 재훈련 ----
+        const RETRAIN_PATH = new URLSearchParams(window.location.search).get('retrain');
+        let retrainData = null;
+        let retrainRestored = false;
+
+        async function loadRetrainData() {
+            if (!RETRAIN_PATH || !window.ipcInvoke) return;
+            try {
+                const r = await window.ipcInvoke('loadAiModel', RETRAIN_PATH);
+                if (r && r.success && r.data && r.data.tableData) { retrainData = r.data; return; }
+            } catch (e) { console.error(e); }
+            alert(getMsg('AiLearning.retrain_data_missing'));
+        }
+
+        function buildTrainCompleteOptions() {
+            if (!RETRAIN_PATH) return {};
+            return { retrainPath: confirm(getMsg('AiLearning.retrain_overwrite_confirm')) ? RETRAIN_PATH : null };
+        }
+
+        // 저장된 표 데이터를 표 목록에 합친다 (같은 id 는 저장본으로 대체)
+        function mergeRetrainTable(list) {
+            if (!retrainData) return list;
+            const td = retrainData.tableData;
+            const t = { id: td.id, name: td.name, fields: td.fields, data: td.data };
+            const idx = list.findIndex(x => x.id === t.id);
+            if (idx >= 0) list[idx] = t; else list.unshift(t);
+            return list;
+        }
+
+        function applyRetrainState() {
+            if (!retrainData || retrainRestored) return;
+            retrainRestored = true;
+            const td = retrainData.tableData;
+            const idx = tables.findIndex(x => x.id === td.id);
+            if (idx < 0) return;
+            const tableSelect = document.getElementById('table-select');
+            tableSelect.value = idx;
+            onTableSelect();
+            const sel = (td.select && td.select[0]) || [];
+            selectedCoreAttrs = sel.slice();
+            unselectedAttrs = tables[idx].fields.map((_, i) => i).filter(i => !selectedCoreAttrs.includes(i));
+            const params = retrainData.params || {};
+            const k = params.k || (retrainData.trainParam && retrainData.trainParam.k);
+            if (k) document.getElementById('k-value').value = k;
+            const ctype = params.centroidType || (retrainData.trainParam && retrainData.trainParam.initialCentroids === 'random' ? 'random' : 'furthest');
+            const cbtn = Array.from(document.querySelectorAll('.toggle-btn')).find(b => (b.getAttribute('onclick') || '').includes(`'${ctype}'`));
+            if (cbtn) setCentroid(ctype, cbtn);
+            if (retrainData.name) document.getElementById('model-name').value = retrainData.name;
+            renderAttrs(); resetResults(); updateTrainStatus();
+        }
 
         // ========= Tabs =========
         function switchTab(tabId) {
@@ -1496,8 +1551,10 @@
         // ========= Init =========
         async function setupUI() {
             await loadI18n();
-            tables = await loadTables();
+            if (!retrainRestored && RETRAIN_PATH && !retrainData) await loadRetrainData();
+            tables = mergeRetrainTable(await loadTables());
             renderTableSelect();
+            applyRetrainState();
         }
 
         window.addEventListener('load', setupUI);

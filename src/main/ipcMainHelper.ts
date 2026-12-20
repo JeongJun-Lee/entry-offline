@@ -11,6 +11,16 @@ require('@electron/remote/main').initialize();
 const say = require('say');
 
 const logger = createLogger('main/ipcMainHelper.ts');
+
+/** 오프라인 전용 모델 파일 포맷 (온라인 엔트리의 .entm 과 호환되지 않음) */
+const MODEL_FILE_EXT = 'entmo';
+const MODEL_FILE_FORMAT = 'entry-offline-model';
+const MODEL_FILE_FORMAT_VERSION = 1;
+const withFormatMarker = (modelData: any) => ({
+    ...modelData,
+    format: MODEL_FILE_FORMAT,
+    formatVersion: MODEL_FILE_FORMAT_VERSION,
+});
 /**
  * ipc process 의 이벤트를 등록한다.
  * 실제 로직은 mainUtils 에서 동작한다.
@@ -57,7 +67,7 @@ new (class {
         ipcMain.handle('getMyModels', this.getMyModels.bind(this));
         ipcMain.handle('deleteMyModel', this.deleteMyModel.bind(this));
 
-        ipcMain.on('trainComplete', (event, modelData) => {
+        ipcMain.on('trainComplete', (event, modelData, options?: { skipAutoSave?: boolean; retrainPath?: string | null }) => {
             const { BrowserWindow } = require('electron');
             const allWindows = BrowserWindow.getAllWindows();
 
@@ -79,6 +89,11 @@ new (class {
                 mainWindow.webContents.send('trainComplete-result', modelData);
             } else {
                 console.error('[ipcMainHelper] Could not find recipient window for trainComplete!');
+            }
+
+            // 코드창에 적용된 모델은 내 보관함에 자동 저장한다 (보관함/파일에서 불러온 경우는 제외)
+            if (!options?.skipAutoSave) {
+                this.autoSaveAiModel(modelData, options?.retrainPath || undefined);
             }
         });
 
@@ -562,14 +577,83 @@ new (class {
         return path.join(userDataPath, 'my_ai_models.json');
     }
 
+    /** 앱이 직접 관리하는 모델 저장 폴더 (userData/ai_models) */
+    private getManagedModelsDir() {
+        return path.join(app.getPath('userData'), 'ai_models');
+    }
+
+    private isManagedModelPath(filePath: string) {
+        if (!filePath) return false;
+        const dir = path.resolve(this.getManagedModelsDir()) + path.sep;
+        return path.resolve(filePath).startsWith(dir);
+    }
+
+    private readMyModels(): any[] {
+        const fs = require('fs');
+        const configPath = this.getMyModelsConfigPath();
+        if (!fs.existsSync(configPath)) return [];
+        const parsed = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+        return Array.isArray(parsed) ? parsed : [];
+    }
+
+    private writeMyModels(models: any[]) {
+        require('fs').writeFileSync(this.getMyModelsConfigPath(), JSON.stringify(models));
+    }
+
+    /**
+     * 적용된 모델을 userData/ai_models 에 저장하고 보관함 목록에 등록한다.
+     * overwritePath 가 앱 관리 폴더 안의 파일이면 같은 파일을 덮어쓴다(재훈련).
+     */
+    private autoSaveAiModel(modelData: any, overwritePath?: string) {
+        const fs = require('fs');
+        try {
+            if (!modelData || typeof modelData !== 'object' || !modelData.type) return;
+            const dir = this.getManagedModelsDir();
+            fs.mkdirSync(dir, { recursive: true });
+
+            let myModels = this.readMyModels();
+            const overwrite = overwritePath && this.isManagedModelPath(overwritePath) ? overwritePath : undefined;
+
+            let name = String(modelData.name || 'Unknown Model').trim() || 'Unknown Model';
+            let filePath = overwrite;
+            if (overwrite) {
+                myModels = myModels.filter((m: any) => m.filePath !== overwrite);
+            } else {
+                // 같은 이름이 있으면 (2), (3) ... 을 붙인다
+                const used = new Set(myModels.map((m: any) => m.name));
+                if (used.has(name)) {
+                    let n = 2;
+                    while (used.has(`${name} (${n})`)) n++;
+                    name = `${name} (${n})`;
+                }
+                filePath = path.join(dir, `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${MODEL_FILE_EXT}`);
+            }
+
+            const toSave = withFormatMarker({ ...modelData, name });
+            fs.writeFileSync(filePath, JSON.stringify(toSave));
+            myModels.unshift({
+                name,
+                type: modelData.type,
+                filePath,
+                timestamp: Date.now(),
+                managed: true,
+            });
+            this.writeMyModels(myModels);
+        } catch (e: any) {
+            logger.error(`autoSaveAiModel failed: ${e}`);
+        }
+    }
+
     async getMyModels(event: IpcMainInvokeEvent) {
         const fs = require('fs');
         try {
-            const configPath = this.getMyModelsConfigPath();
-            if (fs.existsSync(configPath)) {
-                return JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+            const models = this.readMyModels();
+            // 파일이 사라진 항목은 목록에서 정리한다
+            const alive = models.filter((m: any) => m && m.filePath && fs.existsSync(m.filePath));
+            if (alive.length !== models.length) {
+                this.writeMyModels(alive);
             }
-            return [];
+            return alive;
         } catch (e: any) {
             logger.error(`getMyModels failed: ${e}`);
             return [];
@@ -579,57 +663,48 @@ new (class {
     async deleteMyModel(event: IpcMainInvokeEvent, filePath: string) {
         const fs = require('fs');
         try {
-            const configPath = this.getMyModelsConfigPath();
-            if (fs.existsSync(configPath)) {
-                let models = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
-                models = models.filter((m: any) => m.filePath !== filePath);
-                fs.writeFileSync(configPath, JSON.stringify(models));
-                return { success: true };
+            const models = this.readMyModels().filter((m: any) => m.filePath !== filePath);
+            this.writeMyModels(models);
+            // 앱이 관리하는 폴더 안의 파일만 실제로 삭제한다 (사용자가 직접 고른 위치의 파일은 건드리지 않음)
+            if (this.isManagedModelPath(filePath) && fs.existsSync(filePath)) {
+                fs.unlinkSync(filePath);
             }
-            return { success: false, error: 'Config not found' };
+            return { success: true };
         } catch (e: any) {
             logger.error(`deleteMyModel failed: ${e}`);
             return { success: false, error: e.message };
         }
     }
 
-    async saveAiModel(event: IpcMainInvokeEvent, modelData: any, defaultName: string) {
+    /**
+     * 파일로 내보내기: 사용자가 고른 위치에 .entmo 를 저장한다 (보관함에는 등록하지 않음)
+     * warningMessage 가 있으면 저장 전에 온라인 엔트리 비호환 안내를 보여주고 확인을 받는다.
+     */
+    async saveAiModel(event: IpcMainInvokeEvent, modelData: any, defaultName?: string, warningMessage?: string) {
         const { dialog } = require('electron');
         const fs = require('fs');
         try {
             const baseName = String(defaultName || modelData?.name || 'model')
                 .replace(/[\\/:*?"<>|]/g, '_')
                 .trim() || 'model';
+            if (warningMessage) {
+                const { response } = await dialog.showMessageBox({
+                    type: 'warning',
+                    message: warningMessage,
+                    buttons: ['OK', 'Cancel'],
+                    defaultId: 0,
+                    cancelId: 1,
+                });
+                if (response !== 0) return { success: false, canceled: true };
+            }
             const { filePath } = await dialog.showSaveDialog({
                 title: 'Save AI Model',
-                defaultPath: `${baseName}.entm`,
-                filters: [{ name: 'Entry Model', extensions: ['entm'] }]
+                defaultPath: `${baseName}.${MODEL_FILE_EXT}`,
+                filters: [{ name: 'Entry Offline Model', extensions: [MODEL_FILE_EXT] }]
             });
-            
-            if (filePath) {
-                fs.writeFileSync(filePath, JSON.stringify(modelData));
-                
-                // Track the saved model
-                try {
-                    const configPath = this.getMyModelsConfigPath();
-                    let myModels = [];
-                    if (fs.existsSync(configPath)) {
-                        myModels = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
-                    }
-                    const newModelInfo = {
-                        name: modelData.name || 'Unknown Model',
-                        type: modelData.type || 'unknown',
-                        filePath: filePath,
-                        timestamp: Date.now()
-                    };
-                    const existingIdx = myModels.findIndex((m: any) => m.filePath === filePath);
-                    if (existingIdx !== -1) myModels.splice(existingIdx, 1);
-                    myModels.unshift(newModelInfo);
-                    fs.writeFileSync(configPath, JSON.stringify(myModels));
-                } catch (e: any) {
-                    logger.error(`Failed to update my models config: ${e}`);
-                }
 
+            if (filePath) {
+                fs.writeFileSync(filePath, JSON.stringify(withFormatMarker(modelData)));
                 return { success: true, filePath };
             }
             return { success: false, canceled: true };
@@ -648,7 +723,7 @@ new (class {
                 const { filePaths } = await dialog.showOpenDialog({
                     title: 'Load AI Model',
                     properties: ['openFile'],
-                    filters: [{ name: 'Entry Model', extensions: ['entm'] }]
+                    filters: [{ name: 'Entry Offline Model', extensions: [MODEL_FILE_EXT] }]
                 });
                 if (filePaths && filePaths.length > 0) {
                     selectedPath = filePaths[0];
@@ -659,9 +734,21 @@ new (class {
                 if (!fs.existsSync(selectedPath)) {
                     return { success: false, error: 'File does not exist' };
                 }
-                const data = JSON.parse(fs.readFileSync(selectedPath, 'utf-8'));
-                if (!data || typeof data !== 'object' || !data.type) {
-                    return { success: false, error: 'Invalid .entm file (missing model type)' };
+                const buf: Buffer = fs.readFileSync(selectedPath);
+                // gzip 매직 바이트(1f 8b): 온라인 엔트리의 .entm (gzip+tar) 파일
+                if (buf.length > 2 && buf[0] === 0x1f && buf[1] === 0x8b) {
+                    return { success: false, errorCode: 'ONLINE_FORMAT', error: 'Online Entry model file is not supported' };
+                }
+                let data: any;
+                try {
+                    data = JSON.parse(buf.toString('utf-8'));
+                } catch (e) {
+                    return { success: false, errorCode: 'INVALID_FORMAT', error: 'Invalid model file' };
+                }
+                // format 마커가 없는 평문 JSON(이전 빌드의 .entm)은 허용, 있으면 값이 일치해야 한다
+                const markerOk = data && (data.format === undefined || data.format === MODEL_FILE_FORMAT);
+                if (!data || typeof data !== 'object' || !data.type || !markerOk) {
+                    return { success: false, errorCode: 'INVALID_FORMAT', error: 'Invalid model file (missing model type)' };
                 }
                 return { success: true, data };
             }

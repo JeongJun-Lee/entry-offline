@@ -1012,7 +1012,7 @@
 
     <div class="top-section">
         <div class="top-info">
-            <span class="tutorial-link" id="view-tutorial">튜토리얼 보기</span>
+            <span class="tutorial-link" id="view-tutorial" onclick="window.open('https://docs.playentry.org/user/block_model_sound.html', '_blank')">튜토리얼 보기</span>
         </div>
 
         <div style="display: flex; gap: 16px; align-items: flex-end; margin-bottom: 12px;">
@@ -1376,6 +1376,13 @@
 
         function removeClass(id) {
             if (classes.length <= 2) return;
+            // 화면에서만 지우면 transferRecognizer에 녹음 샘플이 남아 삭제된 클래스가
+            // 모델 출력으로 계속 학습되므로(에디터에 라벨 없는 숫자로 표시됨) 샘플도 함께 제거
+            if (transferRecognizer) {
+                try {
+                    transferRecognizer.getExamples(id).forEach((ex) => transferRecognizer.removeExample(ex.uid));
+                } catch (e) { /* 해당 클래스 샘플 없음 */ }
+            }
             classes = classes.filter(c => c.id !== id);
             renderClasses();
             updateTrainStatus();
@@ -2431,10 +2438,18 @@
                 try {
                     await transferRecognizer.model.save({
                         save: async (artifacts) => {
+                            // 모델 출력은 wordLabels()(정렬됨, '_background_noise_' 포함) 순서이므로
+                            // 에디터가 인덱스를 이름에 정확히 대응시킬 수 있도록 출력 순서 라벨을 함께 저장
+                            const outputLabels = transferRecognizer.wordLabels().map((word) => {
+                                if (word === '_background_noise_') return word;
+                                const cls = classes.find((c) => String(c.id) === String(word));
+                                return cls ? cls.name : null;
+                            });
                             modelArtifacts = {
                                 modelTopology: artifacts.modelTopology,
                                 weightSpecs: artifacts.weightSpecs,
-                                weightDataBase64: arrayBufferToBase64(artifacts.weightData)
+                                weightDataBase64: arrayBufferToBase64(artifacts.weightData),
+                                outputLabels: outputLabels
                             };
                             return { modelArtifactsInfo: { dateSaved: new Date(), modelTopologyType: 'JSON' } };
                         }
@@ -2459,7 +2474,7 @@
             if (!modelData) return;
             if (window.ipcInvoke) {
                 try {
-                    const res = await window.ipcInvoke('saveAiModel', modelData);
+                    const res = await window.ipcInvoke('saveAiModel', modelData, undefined, getMsg('AiLearning.export_incompat_warning'));
                     if (res && res.success) {
                         alert(getMsg('AiLearning.save_model_success') || '모델이 저장되었습니다.');
                     } else if (res && res.error) {

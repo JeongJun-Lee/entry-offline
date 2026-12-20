@@ -93,6 +93,31 @@ build/                     NSIS 인스톨러 스크립트, macOS plist
 
 ---
 
+### 온라인 전용 블록 처리 (entry-js `src/util/networkGuard.js`)
+
+블록이 **서버 경로로 갈 때만** 검사합니다. 실패하면 원인에 따라 다른 토스트를 띄우고 `Entry.engine.toggleStop()`으로 실행을 중지합니다.
+
+- 인터넷 미연결 → `Msgs.internet_required`
+- 인터넷은 연결됐지만 서버가 오류로 응답 → `Msgs.server_error` (HTTP 상태 코드를 알면 `(500)`처럼 뒤에 붙임)
+
+| 블록 | 오프라인 동작 (가드 안 탐) | 서버 필요 (가드 탐) | 가드 위치 |
+|---|---|---|---|
+| STT (`speech_to_text_convert`, `timed_…`) | 인식 언어 필드 `Uzb` → 로컬 Vosk | `Kor`/`Eng`/`Jpn` 등 그 외 | 블록 사전 검사 + `audioUtils.js` 서버 연결 실패 |
+| TTS (`read_text`, `read_text_wait_with_block`) | Windows + 한글 아닌 텍스트 + (uz 모드 또는 라틴/키릴 문자) → RHVoice | Mac 전체, 한글 텍스트 → Clova | `playClova` 사전 검사 + 로드 실패 시 인터넷 도달 확인(`checkInternetReachable`) |
+| 번역 (`get_translated_string`, `check_language`) | 없음 | 항상 | `common.callApi` |
+| 확장: 날씨·축제·행동수칙(재난/생활안전) | 없음 | 항상 | `common.callApi` |
+
+- 판정
+  - 사전 판정: `navigator.onLine === false`이거나, Electron에서 외부 네트워크 인터페이스가 없으면 오프라인으로 봅니다.
+  - LAN만 연결되고 인터넷이 없는 경우: `callApi`는 `fetch`가 네트워크 오류(TypeError)를 낼 때, Clova는 로드 실패 뒤 `Entry.baseUrl`에 HEAD 요청(3초)이 실패할 때 안내합니다.
+  - 서버 오류: `callApi`는 4xx/5xx 응답이나 JSON 파싱 실패를 서버 오류로 봅니다. Clova와 서버 STT는 실패한 뒤 인터넷 도달 확인(`notifyRequestFailure`)으로 인터넷 미연결과 서버 오류를 구분합니다.
+- `callApi`는 온라인 전용 블록에서만 쓰입니다. 그래서 가드를 이곳 한 군데에 두었고, 이후에 추가되는 온라인 블록에도 자동으로 적용됩니다.
+- `callApi`의 memoize 캐시: 예전에는 네트워크 실패도 캐시에 남아서, 인터넷을 다시 연결해도 같은 요청이 계속 실패했습니다. 이제 실패하면 캐시를 비웁니다.
+- 토스트는 2초 안에 한 번만 띄웁니다.
+- **반영**: entry-js 변경이라, 빌드 산출물을 `dist/offline_v2.1.13` 브랜치에 올리고 오프라인 앱의 `node_modules/entry-js`를 갱신해야 앱에 반영됩니다.
+
+---
+
 ## 4. 흐름 2: 시작 시 로케일 결정
 
 - `main.ts`에서 순서는 `app.getLocale()` → `app.getLocaleCountryCode()` → 기본값 `'en'`입니다.
@@ -182,6 +207,7 @@ build/                     NSIS 인스톨러 스크립트, macOS plist
 | 6 | `hardwareWindowManager.ts`의 주석 처리된 import | `src/main/views/` | 정리 권장 |
 | 7 | `ArduinoExt_vs_ArduinoNanoExt.md`, `.claudes/`, `docs/`, CLAUDE.md 수정이 미커밋 (`package.json`은 되돌림) | 루트 | 커밋 여부 결정 필요 |
 | 8 | `.claudes/settings.json`에 개인 PC 절대 경로 (`/Users/comseong/...`) | `.claudes/` | 공유 시 경로 수정 또는 제외 |
+| 9 | 음성인식 실행 중 중지 버튼이 바로 안 먹힘. 모듈 싱글턴(`audioUtils`/`videoUtils`/`mediaPipeUtils`)은 무거운 초기화와 함께 `beforeStop`(video는 `run` 포함) 리스너를 한 번만 등록하는데(중복 방지 의도, 웹은 작품 이동 시 페이지 리로드), 오프라인 앱은 새 작품/작품 열기마다 `Entry.init()`을 재호출해 `events_`가 비워지며 리스너가 사라짐. entrylabs 원본 entry-offline에도 있는 잠재 버그 | entry-js `eventHandler.js`, `init.js`, 3개 utils | 수정함: `Entry.addPersistentEventListener`로 등록하고 `Entry.init()` 직후 `restorePersistentEventListeners()`로 중복 없이 복원. 실행 미검증 |
 
 ---
 
