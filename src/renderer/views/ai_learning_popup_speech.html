@@ -96,6 +96,21 @@
             opacity: 0.7;
         }
 
+        .engine-bar {
+            border-top: 1px solid #e9ecef;
+            padding: 12px 20px;
+            display: flex; justify-content: center; gap: 28px;
+        }
+        .engine-btn {
+            background: none; border: none; cursor: pointer;
+            display: flex; align-items: center; gap: 8px;
+            color: #4f80ff; font-size: 15px; font-weight: 700;
+            font-family: inherit;
+        }
+        .engine-icon-stop { width: 14px; height: 14px; background: #4f80ff; border-radius: 2px; }
+        .engine-icon-pause { display: inline-flex; gap: 4px; }
+        .engine-icon-pause span { width: 4px; height: 14px; background: #4f80ff; border-radius: 1px; }
+
         #debug {
             font-size: 10px; color: #888; max-height: 60px;
             overflow-y: auto; font-family: monospace;
@@ -149,6 +164,10 @@
         <button class="apply-btn" id="applyBtn" disabled>적용</button>
     </div>
     <div id="debug"></div>
+</div>
+<div class="engine-bar">
+    <button class="engine-btn" id="engineStopBtn"><span class="engine-icon-stop"></span><span id="engineStopText">작품 정지하기</span></button>
+    <button class="engine-btn" id="enginePauseBtn"><span class="engine-icon-pause"><span></span><span></span></span><span id="enginePauseText">작품 일시정지</span></button>
 </div>
 
 <!-- These scripts run in their own isolated BrowserWindow - no conflict with entry.js TF 1.7.4 -->
@@ -221,6 +240,12 @@
         document.getElementById('option-record').innerText = getMsg('AiLearning.mode_record');
         document.getElementById('option-upload').innerText = getMsg('AiLearning.mode_upload');
         document.getElementById('applyBtn').innerText = getMsg('AiLearning.apply');
+        const engineLabel = (key, fallback) => {
+            const v = getMsg(`DataAnalytics.${key}`);
+            return v && v !== `DataAnalytics.${key}` ? v : fallback;
+        };
+        document.getElementById('engineStopText').innerText = engineLabel('stop', '작품 정지하기');
+        document.getElementById('enginePauseText').innerText = engineLabel('pause', '작품 일시정지');
     }
 
     loadLang();
@@ -295,6 +320,15 @@
 
     closeBtn.addEventListener('click', () => {
         window.close();
+    });
+
+    // 텍스트 입력창과 같은 하단 버튼: 에디터 엔진을 메인 창으로 중계해 제어
+    document.getElementById('engineStopBtn').addEventListener('click', () => {
+        if (ipcSend) ipcSend('speechInputEngine', 'stop');
+        window.close();
+    });
+    document.getElementById('enginePauseBtn').addEventListener('click', () => {
+        if (ipcSend) ipcSend('speechInputEngine', 'pause');
     });
 
     modeSelect.addEventListener('change', () => {

@@ -573,33 +573,57 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 8px;
-            font-size: 13px;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .test-input-label {
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .test-input-index {
+            font-size: 12px;
+            color: #868e96;
+        }
+
+        .test-input-name {
+            font-size: 15px;
+            color: #333;
+            word-break: break-all;
         }
 
         .test-input-row input {
-            width: 60px;
-            padding: 6px;
+            flex: 0 0 110px;
+            width: 110px;
+            height: 44px;
+            padding: 0 12px;
             border: 1px solid #dee2e6;
-            border-radius: 4px;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
             text-align: right;
+            box-sizing: border-box;
+            outline: none;
         }
 
         .test-btn {
-            background-color: #f8f9fa;
-            color: #333;
-            border: 1px solid #dee2e6;
-            padding: 10px;
-            border-radius: 4px;
-            font-size: 14px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 13px;
+            border-radius: 6px;
+            font-size: 15px;
             font-weight: bold;
             cursor: pointer;
             text-align: center;
-            margin-top: 10px;
+            margin-top: 4px;
         }
 
         .test-btn:hover {
-            background-color: #e9ecef;
+            background-color: #3b66d6;
         }
 
         .prediction-list {
@@ -757,7 +781,7 @@
                         <div class="condition-row">
                             <div class="condition-label">
                                 <span data-i18n="AiLearning.neighbor_count_label">이웃 개수</span>
-                                <span class="tooltip-icon tooltip" id="k-tip" data-tip="탐색할 인접 이웃의 개수를 결정합니다.">?</span>
+                                <span class="tooltip-icon tooltip" id="k-tip" data-i18n-tip="AiLearning.k_tooltip" data-tip="탐색할 인접 이웃의 개수를 결정합니다.">?</span>
                             </div>
                             <input type="number" class="condition-input" id="knn-k-value" value="2" min="1" max="10" oninput="resetResult(); updateTrainStatus();">
                         </div>
@@ -884,6 +908,10 @@
             });
             document.querySelectorAll('[data-i18n-title]').forEach(el => {
                 el.title = getMsg(el.getAttribute('data-i18n-title'));
+            });
+            document.querySelectorAll('[data-i18n-tip]').forEach(el => {
+                const msg = getMsg(el.getAttribute('data-i18n-tip'));
+                if (msg !== el.getAttribute('data-i18n-tip')) el.setAttribute('data-tip', msg);
             });
             document.title = getMsg('AiLearning.knn_title');
         }
@@ -1039,8 +1067,12 @@
         function resetResult() {
             document.getElementById('predict-placeholder').style.display = 'flex';
             document.getElementById('result-tabs').style.display = 'none';
-            document.getElementById('content-test').style.display = 'none';
-            document.getElementById('content-eval').style.display = 'none';
+            // 인라인 display:none 을 남기면 학습 후 .active 로도 다시 보이지 않으므로 클래스로만 숨긴다
+            ['content-test', 'content-eval'].forEach(id => {
+                const el = document.getElementById(id);
+                el.classList.remove('active');
+                el.style.display = '';
+            });
             document.getElementById('apply-btn').disabled = true;
             document.getElementById('save-model-btn').disabled = true;
 
@@ -1252,22 +1284,23 @@
                 labels: actualClasses
             };
 
-            function predictKNN(dataFeatures) {
-                const normData = dataFeatures.map((val, i) => (val - minVector[i]) / (maxVector[i] - minVector[i] || 1));
+            // 기준 데이터(refData/refLabels)로 kNN 예측. 테스트 탭·에디터와 같은 정규화/거리/이웃 수 사용
+            function predictKNN(dataFeatures, refData = trainData, refLabels = trainLabels, minV = minVector, maxV = maxVector) {
+                const normData = dataFeatures.map((val, i) => (val - minV[i]) / (maxV[i] - minV[i] || 1));
                 const distData = [];
-                for (let i = 0; i < trainData.length; i++) {
+                for (let i = 0; i < refData.length; i++) {
                     let dist = 0;
-                    const trainNorm = trainData[i].map((v, j) => (v - minVector[j]) / (maxVector[j] - minVector[j] || 1));
+                    const trainNorm = refData[i].map((v, j) => (v - minV[j]) / (maxV[j] - minV[j] || 1));
                     for (let j = 0; j < normData.length; j++) {
                         const d = normData[j] - trainNorm[j];
                         dist += d * d;
                     }
-                    distData.push({ dist, label: trainLabels[i] });
+                    distData.push({ dist, label: refLabels[i] });
                 }
                 distData.sort((a, b) => a.dist - b.dist);
                 
                 const counts = {};
-                const k = window.knnModel.neighbors;
+                const k = Math.min(window.knnModel.neighbors, distData.length);
                 for (let i = 0; i < k; i++) {
                     const { label, dist } = distData[i];
                     if (!counts[label]) counts[label] = [];
@@ -1284,15 +1317,37 @@
                 return res;
             }
 
-            // Confusion matrix
+            // 평가: 오리지널처럼 20%를 시험용으로 떼어 내되, 클래스마다 20%씩 떼어 모든 클래스가 시험에 포함되게 한다.
+            // (학습 데이터로 다시 맞히면 kNN 은 자기 자신이 최근접 이웃이라 항상 ~100% 가 나옴)
+            // 테스트 탭·에디터에 적용되는 모델(window.knnModel)은 전체 데이터를 그대로 사용한다.
+            const TEST_RATE = 0.2;
+            const byClass = {};
+            trainLabels.forEach((label, idx) => { (byClass[label] = byClass[label] || []).push(idx); });
+            const testIdx = new Set();
+            Object.values(byClass).forEach(indices => {
+                if (indices.length < 2) return; // 1개뿐인 클래스는 학습에 남겨야 하므로 시험에서 제외
+                const shuffled = indices.slice();
+                for (let i = shuffled.length - 1; i > 0; i--) {
+                    const r = Math.floor(Math.random() * (i + 1));
+                    [shuffled[i], shuffled[r]] = [shuffled[r], shuffled[i]];
+                }
+                const n = Math.min(indices.length - 1, Math.max(1, Math.round(indices.length * TEST_RATE)));
+                shuffled.slice(0, n).forEach(i => testIdx.add(i));
+            });
+            const evalTrainData = trainData.filter((_, i) => !testIdx.has(i));
+            const evalTrainLabels = trainLabels.filter((_, i) => !testIdx.has(i));
+            const evalMin = evalTrainData[0].map((_, c) => Math.min(...evalTrainData.map(r => r[c])));
+            const evalMax = evalTrainData[0].map((_, c) => Math.max(...evalTrainData.map(r => r[c])));
+
+            // Confusion matrix (행: 실제, 열: 예측)
             const size = actualClasses.length;
             const matrix = Array(size).fill(0).map(() => Array(size).fill(0));
             
             const mockActual = [];
             const mockPredicted = [];
-            trainData.forEach((feat, index) => {
+            testIdx.forEach(index => {
                 const actualLabel = trainLabels[index];
-                const preds = predictKNN(feat);
+                const preds = predictKNN(trainData[index], evalTrainData, evalTrainLabels, evalMin, evalMax);
                 const predLabel = preds.length > 0 ? preds[0].className : actualLabel;
                 
                 const aIdx = actualClasses.indexOf(actualLabel);
@@ -1304,7 +1359,8 @@
                 }
             });
 
-            // Calculate metrics
+            // 정밀도 = 맞힌 수 / 그 클래스로 예측한 수(열 합), 재현율 = 맞힌 수 / 실제 그 클래스 수(행 합)
+            // 시험 데이터에 한 번도 등장하지 않은 클래스(실제·예측 모두 0)는 평균에서 제외
             let total = 0, acc = 0;
             const precisions = [], recalls = [];
             for (let i = 0; i < size; i++) {
@@ -1313,13 +1369,14 @@
                     rowSum += matrix[i][j];
                     colSum += matrix[j][i];
                 }
-                precisions.push(matrix[i][i] / (rowSum || 1));
-                recalls.push(matrix[i][i] / (colSum || 1));
                 total += rowSum;
                 acc += matrix[i][i];
+                if (rowSum === 0 && colSum === 0) continue;
+                precisions.push(colSum ? matrix[i][i] / colSum : 0);
+                recalls.push(rowSum ? matrix[i][i] / rowSum : 0);
             }
-            const precision = precisions.reduce((a,b)=>a+b,0) / (size || 1);
-            const recall = recalls.reduce((a,b)=>a+b,0) / (size || 1);
+            const precision = precisions.length ? precisions.reduce((a,b)=>a+b,0) / precisions.length : 0;
+            const recall = recalls.length ? recalls.reduce((a,b)=>a+b,0) / recalls.length : 0;
             const accuracy = total === 0 ? 0 : (acc / total);
             const f1 = (precision + recall === 0) ? 0 : (2 * precision * recall) / (precision + recall);
 
@@ -1344,12 +1401,15 @@
             const testContainer = document.getElementById('test-inputs-container');
             testContainer.innerHTML = '';
 
-            selectedCoreAttrs.forEach(index => {
+            selectedCoreAttrs.forEach((index, order) => {
                 const fieldName = tableConfig.fields[index];
                 const row = document.createElement('div');
                 row.className = 'test-input-row';
                 row.innerHTML = `
-                    <label>${fieldName}</label>
+                    <div class="test-input-label">
+                        <span class="test-input-index">${getMsg('AiLearning.model_attr_str')} ${order + 1}</span>
+                        <span class="test-input-name">${fieldName}</span>
+                    </div>
                     <input type="text" placeholder="0">
                 `;
                 testContainer.appendChild(row);

@@ -52,6 +52,11 @@ export default class AiLearningManager {
                         await AiLearningManager._pendingSpeechCallback(specData);
                     }
                 });
+                (window as any).ipcListen('speechInputEngine', (_event: any, action: string) => {
+                    const engine = (window as any).Entry?.engine;
+                    if (action === 'stop') engine?.toggleStop?.();
+                    else if (action === 'pause') engine?.togglePause?.();
+                });
                 (window as any).ipcListen('speechInputClose', () => {
                     if (AiLearningManager._pendingSpeechCallback) {
                         AiLearningManager._pendingSpeechCallback = null;
@@ -583,37 +588,78 @@ export default class AiLearningManager {
         applyBtn.addEventListener('click', onClose);
     }
 
-    static renderTextPopup(popup: HTMLElement, data: any, cleanup: () => void, showResultUI: (res: any) => void) {
+    static renderTextPopup(popup: HTMLElement, data: any, cleanup: () => void, _showResultUI: (res: any) => void) {
+        // 오리지널 엔트리와 같은 방식: 입력 후 '결과 확인하기'를 누르면 곧바로 분류하고 창을 닫아 다음 블록을 이어 실행
         const { predict, setResult } = data;
+        const entry = (window as any).Entry;
+        const Lang = (window as any).Lang;
+        const stopLabel = Lang?.DataAnalytics?.stop || Lang?.Workspace?.stop || '작품 정지하기';
+        const pauseLabel = Lang?.DataAnalytics?.pause || Lang?.Workspace?.pause || '작품 일시정지';
 
+        popup.style.width = '420px';
         popup.innerHTML = `
-            <div style="background: #2b6df3; color: white; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center;">
+            <div style="background: #4f80ff; color: white; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center;">
                 <span style="font-weight: 700; font-size: 18px;">${AiLearningManager._getLang('data_input', '데이터 입력')}</span>
-                <button id="ml-popup-close" style="background: none; border: none; color: white; font-size: 24px; cursor: pointer;">&times;</button>
+                <button id="ml-popup-close" style="background: none; border: none; color: white; font-size: 28px; line-height: 1; cursor: pointer;">&times;</button>
             </div>
-            <div style="padding: 24px; display: flex; flex-direction: column; gap: 20px;">
-                <textarea id="ml-popup-text-input" style="width: 100%; height: 120px; padding: 12px; border: 2px solid #e9ecef; border-radius: 12px; font-size: 16px; resize: none; box-sizing: border-box;" 
-                          placeholder="${AiLearningManager._getLang('text_input_placeholder', '분류할 텍스트를 입력하세요.')}"></textarea>
-                <button id="ml-popup-predict-btn" style="width: 100%; padding: 14px; background: #5a87ff; color: white; border: none; border-radius: 12px; cursor: pointer; font-size: 16px; font-weight: 700;">${AiLearningManager._getLang('input', '입력하기')}</button>
-                <div id="ml-popup-result" style="display: none; padding: 14px; background: #eef2ff; border: 1px solid #d0d7f7; border-radius: 10px; font-size: 15px; font-weight: 700; color: #2b6df3; text-align: center;"></div>
-                <button id="ml-popup-apply" style="display: none; width: 100%; padding: 16px; background: #4e7cfe; color: white; border: none; border-radius: 12px; font-size: 19px; cursor: pointer; font-weight: 800;">${AiLearningManager._getLang('apply', '적용하기')}</button>
+            <div style="padding: 20px 20px 16px; display: flex; flex-direction: column; gap: 12px; background: #f9fbff;">
+                <input id="ml-popup-text-input" type="text" autocomplete="off"
+                       style="width: 100%; height: 48px; padding: 0 16px; border: 1px solid #e2e6ef; border-radius: 6px; font-size: 16px; background: white; box-sizing: border-box; outline: none;"
+                       placeholder="${AiLearningManager._getLang('text_input_placeholder', '분류할 텍스트를 입력하세요.')}">
+                <button id="ml-popup-predict-btn" style="width: 100%; height: 48px; background: #5a87ff; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 700;">${AiLearningManager._getLang('popup_check_result', '결과 확인하기')}</button>
+            </div>
+            <div style="border-top: 1px solid #e9ecef; padding: 14px 20px; display: flex; justify-content: center; gap: 28px; background: white;">
+                <button id="ml-popup-stop" style="background: none; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; color: #4f80ff; font-size: 15px; font-weight: 700;">
+                    <span style="display: inline-block; width: 14px; height: 14px; background: #4f80ff; border-radius: 2px;"></span>${stopLabel}
+                </button>
+                <button id="ml-popup-pause" style="background: none; border: none; cursor: pointer; display: flex; align-items: center; gap: 8px; color: #4f80ff; font-size: 15px; font-weight: 700;">
+                    <span style="display: inline-flex; gap: 4px;"><span style="width: 4px; height: 14px; background: #4f80ff; border-radius: 1px;"></span><span style="width: 4px; height: 14px; background: #4f80ff; border-radius: 1px;"></span></span>${pauseLabel}
+                </button>
             </div>
         `;
 
-        const textarea = document.getElementById('ml-popup-text-input') as HTMLTextAreaElement;
+        const input = document.getElementById('ml-popup-text-input') as HTMLInputElement;
         const predictBtn = document.getElementById('ml-popup-predict-btn') as HTMLButtonElement;
-        const applyBtn = document.getElementById('ml-popup-apply') as HTMLButtonElement;
         const closeBtn = document.getElementById('ml-popup-close') as HTMLButtonElement;
+        const stopBtn = document.getElementById('ml-popup-stop') as HTMLButtonElement;
+        const pauseBtn = document.getElementById('ml-popup-pause') as HTMLButtonElement;
+        let busy = false;
+
+        const submit = async () => {
+            if (busy) return;
+            const text = input.value;
+            if (!text.trim()) {
+                input.focus();
+                return;
+            }
+            busy = true;
+            predictBtn.disabled = true;
+            try {
+                const result = await predict(text);
+                setResult(result);
+            } catch (e) {
+                console.error('[AiLearningManager] text predict failed:', e);
+            } finally {
+                cleanup();
+            }
+        };
 
         closeBtn.addEventListener('click', cleanup);
-        predictBtn.addEventListener('click', async () => {
-            const text = textarea.value;
-            if (!text.trim()) return;
-            const result = await predict(text);
-            showResultUI(result);
-            setResult(result);
+        predictBtn.addEventListener('click', submit);
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.isComposing) {
+                e.preventDefault();
+                submit();
+            }
         });
-        applyBtn.addEventListener('click', cleanup);
+        stopBtn.addEventListener('click', () => {
+            cleanup();
+            entry?.engine?.toggleStop?.();
+        });
+        pauseBtn.addEventListener('click', () => {
+            entry?.engine?.togglePause?.();
+        });
+        setTimeout(() => input.focus(), 0);
     }
 
     static renderSpeechPopup(popup: HTMLElement, data: any, cleanup: () => void, showResultUI: (res: any) => void) {

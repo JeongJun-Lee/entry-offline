@@ -764,7 +764,7 @@
                             <div class="condition-label">
                                 <span data-i18n="AiLearning.c_strength">C (규제 가중치)</span>
                                 <span class="tooltip-icon tooltip" id="c-tip"
-                                    data-tip="C 값이 클수록 훈련 데이터를 더 완벽하게 분류하려고 시도합니다.">?</span>
+                                    data-i18n-tip="AiLearning.c_tooltip" data-tip="C 값이 클수록 훈련 데이터를 더 완벽하게 분류하려고 시도합니다.">?</span>
                             </div>
                             <input type="number" class="condition-input" id="svm-c" value="1.0" step="0.1" min="0" oninput="resetResult(); updateTrainStatus();">
                         </div>
@@ -773,7 +773,7 @@
                             <div class="condition-label">
                                 <span data-i18n="AiLearning.kernel">커널(Kernel)</span>
                                 <span class="tooltip-icon tooltip" id="kernel-tip"
-                                    data-tip="데이터를 더 높은 차원으로 변환하여 비선형 경계를 찾는 방식입니다.">?</span>
+                                    data-i18n-tip="AiLearning.kernel_tooltip" data-tip="데이터를 더 높은 차원으로 변환하여 비선형 경계를 찾는 방식입니다.">?</span>
                             </div>
                             <div class="kernel-toggles">
                                 <button class="kernel-btn active" onclick="setKernel('linear', this)"
@@ -954,10 +954,9 @@
                 const key = el.getAttribute('data-i18n-placeholder');
                 el.placeholder = getMsg(key);
             });
-            document.querySelectorAll('[data-tip]').forEach(el => {
-                const key = el.id.replace(/-/g, '_') + '_tooltip';
-                const msg = getMsg('AiLearning.' + key);
-                if (msg && msg !== 'AiLearning.' + key) el.setAttribute('data-tip', msg);
+            document.querySelectorAll('[data-i18n-tip]').forEach(el => {
+                const msg = getMsg(el.getAttribute('data-i18n-tip'));
+                if (msg !== el.getAttribute('data-i18n-tip')) el.setAttribute('data-tip', msg);
             });
             document.title = getMsg('AiLearning.svm_title');
         }
@@ -1238,17 +1237,16 @@
                     trainedModel = svm;
                     isTraining = true;
 
-                    // Evaluation
-                    const predictions = svm.predict(X);
-                    let correct = 0;
-                    predictions.forEach((p, i) => { if (p === y[i]) correct++; });
-                    const acc = (correct / y.length) * 100;
+                    // 평가: 오리지널(entry-js Svm.js)처럼 20%를 시험용으로 떼어 내되 클래스마다 떼어 모든 클래스가 포함되게 한다.
+                    // 적용되는 모델(trainedModel)은 전체 데이터로 학습한 svm 을 그대로 쓰고, 평가용 svm 은 따로 학습한다.
+                    const { matrix, score } = evaluateHoldout(SVM, options, X, y, actualClasses.length);
+                    evalMatrix = matrix;
 
                     evaluationStats = {
-                        accuracy: acc,
-                        precision: acc / 100,
-                        recall: acc / 100,
-                        f1: acc / 100,
+                        accuracy: score.accuracy * 100,
+                        precision: score.precision,
+                        recall: score.recall,
+                        f1: score.f1,
                         valueMap: indexMap,
                         attrValueMaps,
                         scaling,
@@ -1272,11 +1270,66 @@
             }, 100);
         });
 
-        function generateMetrics() {
-            // Simulated realistic metrics based on sample data size
-            const size = tableConfigRef.data.length;
-            const accuracy = 85 + Math.random() * 10;
-            evaluationStats = { accuracy: accuracy, precision: accuracy / 100 - 0.05, recall: accuracy / 100, f1: accuracy / 100 - 0.02 };
+        let evalMatrix = null;
+
+        // 클래스별 20% 시험 데이터로 평가 (행: 실제, 열: 예측)
+        function evaluateHoldout(SVM, options, X, y, numClass) {
+            const TEST_RATE = 0.2;
+            const byClass = {};
+            y.forEach((label, idx) => { (byClass[label] = byClass[label] || []).push(idx); });
+            const testIdx = new Set();
+            Object.values(byClass).forEach(indices => {
+                if (indices.length < 2) return; // 1개뿐인 클래스는 학습에 남김
+                const shuffled = indices.slice();
+                for (let i = shuffled.length - 1; i > 0; i--) {
+                    const r = Math.floor(Math.random() * (i + 1));
+                    [shuffled[i], shuffled[r]] = [shuffled[r], shuffled[i]];
+                }
+                const n = Math.min(indices.length - 1, Math.max(1, Math.round(indices.length * TEST_RATE)));
+                shuffled.slice(0, n).forEach(i => testIdx.add(i));
+            });
+
+            const matrix = Array(numClass).fill(0).map(() => Array(numClass).fill(0));
+            const testList = Array.from(testIdx);
+            if (testList.length > 0) {
+                const trainX = X.filter((_, i) => !testIdx.has(i));
+                const trainY = y.filter((_, i) => !testIdx.has(i));
+                const evalSvm = new SVM(options);
+                evalSvm.train(trainX, trainY);
+                const preds = evalSvm.predict(testList.map(i => X[i]));
+                testList.forEach((idx, k) => {
+                    const a = y[idx];
+                    const p = preds[k];
+                    if (matrix[a] && matrix[a][p] !== undefined) matrix[a][p]++;
+                });
+                if (typeof evalSvm.free === 'function') evalSvm.free();
+            }
+            return { matrix, score: scoreFromMatrix(matrix) };
+        }
+
+        // 정밀도 = 맞힌 수 / 예측한 수(열 합), 재현율 = 맞힌 수 / 실제 수(행 합). 시험에 없던 클래스는 평균에서 제외
+        function scoreFromMatrix(matrix) {
+            const size = matrix.length;
+            let total = 0, correct = 0;
+            const precisions = [], recalls = [];
+            for (let i = 0; i < size; i++) {
+                let rowSum = 0, colSum = 0;
+                for (let j = 0; j < size; j++) { rowSum += matrix[i][j]; colSum += matrix[j][i]; }
+                total += rowSum;
+                correct += matrix[i][i];
+                if (rowSum === 0 && colSum === 0) continue;
+                precisions.push(colSum ? matrix[i][i] / colSum : 0);
+                recalls.push(rowSum ? matrix[i][i] / rowSum : 0);
+            }
+            const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
+            const precision = avg(precisions);
+            const recall = avg(recalls);
+            return {
+                accuracy: total ? correct / total : 0,
+                precision,
+                recall,
+                f1: precision + recall === 0 ? 0 : (2 * precision * recall) / (precision + recall),
+            };
         }
 
         function showResult() {
@@ -1311,7 +1364,7 @@
             for (let i = 0; i < size; i++) {
                 html += `<tr><th>${actualClasses[i]}</th>`;
                 for (let j = 0; j < size; j++) {
-                    const val = i === j ? Math.ceil(Math.random() * 5 + 5) : Math.floor(Math.random() * 2);
+                    const val = evalMatrix && evalMatrix[i] ? evalMatrix[i][j] : 0;
                     html += `<td class="${i === j ? 'highlight-diag' : ''}">${val}</td>`;
                 }
                 html += '</tr>';

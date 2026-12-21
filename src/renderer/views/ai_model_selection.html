@@ -534,7 +534,7 @@
                 <div class="notice-icon">!</div>
                 <div>
                     <span data-i18n="AiModelSelection.upload_notice_2">내 모델함에 가져오면 바로 적용하거나 훈련 화면에서 다시 훈련(재훈련)할 수 있습니다.</span><br/>
-                    <span data-i18n="AiModelSelection.upload_notice_3" style="font-size: 13px; color: #888;">단, 이미지·음성 모델은 훈련 샘플이 함께 저장된 파일만 재훈련할 수 있고, 파일에서 불러온 모델도 내 모델함에 가져와야 재훈련할 수 있습니다.</span>
+                    <span data-i18n="AiModelSelection.upload_notice_3" style="font-size: 13px; color: #888;">재훈련하려면 파일을 먼저 내 모델함에 가져와야 합니다. 이미지·음성 모델은 훈련 샘플이 포함된 파일만 재훈련할 수 있습니다.</span>
                 </div>
             </div>
         </div>
@@ -718,11 +718,15 @@
             'tree': 'ai_learning_tree.html'
         };
 
+        // 저장 파일의 type 값과 화면 키가 다른 모델 종류 (예: decisionTree → tree)
+        const MODEL_TYPE_ALIAS = { decisionTree: 'tree', logisticRegression: 'logistic', number: 'number_knn' };
+        const viewKey = (type) => MODEL_TYPE_ALIAS[type] || type;
+
         // 훈련 샘플이 함께 저장된 모델만 재훈련할 수 있는 종류
         const SAMPLE_REQUIRED_TYPES = ['image', 'speech'];
 
         function retrainMyModel(encodedPath, type) {
-            const view = RETRAIN_VIEWS[type];
+            const view = RETRAIN_VIEWS[viewKey(type)];
             if (!view) {
                 alert(getMsg('AiModelSelection.not_supported'));
                 return;
@@ -775,7 +779,7 @@
                             loadSpecificModel(model.filePath);
                         };
                         
-                        const iconInfo = MODEL_ICONS[model.type] || { color: '#f1f3f5', svg: '' };
+                        const iconInfo = MODEL_ICONS[viewKey(model.type)] || { color: '#f1f3f5', svg: '' };
                         const encodedPath = encodeURIComponent(model.filePath);
                         
                         item.innerHTML = `
@@ -787,7 +791,7 @@
                                 <div class="my-model-meta">${escapeHtml(model.type)} • ${dateStr}</div>
                             </div>
                             <div class="my-model-actions">
-                                ${RETRAIN_VIEWS[model.type] ? ((!SAMPLE_REQUIRED_TYPES.includes(model.type) || model.hasSamples)
+                                ${RETRAIN_VIEWS[viewKey(model.type)] ? ((!SAMPLE_REQUIRED_TYPES.includes(model.type) || model.hasSamples)
                                     ? `<button class="my-model-btn btn-retrain" onclick="retrainMyModel('${encodedPath}', '${escapeHtml(model.type)}')">${getMsg('AiModelSelection.retrain')}</button>`
                                     : `<button class="my-model-btn btn-retrain" disabled title="${escapeHtml(getMsg('AiModelSelection.retrain_unavailable'))}">${getMsg('AiModelSelection.retrain')}</button>`) : ''}
                                 <button class="my-model-btn btn-delete" onclick="deleteMyModel('${encodedPath}')">${getMsg('AiModelSelection.delete')}</button>

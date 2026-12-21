@@ -228,6 +228,46 @@
             fill: #333;
         }
 
+        .text-upload-row {
+            display: flex;
+            gap: 12px;
+            margin-top: 12px;
+        }
+        .text-upload-info {
+            flex: 1;
+            min-width: 0;
+            background: #f2f7ff;
+            border: 1px solid #e3ecfa;
+            border-radius: 4px;
+            padding: 12px 16px;
+            box-sizing: border-box;
+        }
+        .text-upload-title {
+            font-size: 14px;
+            font-weight: bold;
+            color: #8a9bb4;
+            margin-bottom: 4px;
+        }
+        .text-upload-desc {
+            font-size: 12px;
+            color: #9aa6b8;
+            line-height: 1.5;
+            white-space: pre-line;
+        }
+        .text-upload-btn {
+            flex: 0 0 104px;
+            background: #5a87ff;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .text-upload-btn:hover {
+            background: #4a77ef;
+        }
+
         .class-card-desc {
             font-size: 13px;
             color: #666;
@@ -631,15 +671,9 @@
                 </div>
 
                 <div class="result-container">
-                    <div class="result-box-top" id="result-active-ui" style="display: none;">
+                    <div class="result-box-top" id="result-active-ui" style="display: none; flex: 0 0 auto;">
                         <input type="text" id="test-input" data-i18n-placeholder="AiLearning.text_sentence_placeholder" placeholder="테스트할 문장을 입력하세요." style="width: 100%; padding: 12px; border: 1px solid #dee2e6; border-radius: 4px; box-sizing: border-box; font-size: 14px; outline: none; margin-bottom: 12px;">
-                        <button class="apply-btn" id="test-btn" style="width: 100%; margin-bottom: 16px;" data-i18n="AiLearning.check_result">결과 확인하기</button>
-                        
-                        <div class="slider-wrapper" style="margin-bottom: 12px;">
-                            <span class="slider-label" data-i18n="AiLearning.confidence_threshold">신뢰도 임계값</span>
-                            <input type="range" class="confidence-slider" id="confidence-threshold" min="0" max="100" value="50">
-                            <span class="slider-val" id="confidence-val">50%</span>
-                        </div>
+                        <button class="apply-btn" id="test-btn" style="width: 100%;" data-i18n="AiLearning.check_result">결과 확인하기</button>
                     </div>
 
                     <div class="result-box-top" id="result-placeholder-ui">
@@ -743,7 +777,8 @@
 
         class NaiveBayes {
             constructor() {
-                this.options = {};
+                // 에디터(entry-js TextLearning)가 같은 전처리로 토큰화하도록 표시
+                this.options = { preprocess: 'offline-v1' };
                 this.vocabulary = {};
                 this.vocabularySize = 0;
                 this.totalDocuments = 0;
@@ -814,16 +849,6 @@
 
         let naiveBayesModel = null;
 
-        document.getElementById('confidence-threshold').addEventListener('input', function(e) {
-            document.getElementById('confidence-val').innerText = e.target.value + '%';
-            if (isTraining && model) {
-                // Re-run test if there's already some input
-                const text = document.getElementById('test-input').value;
-                if (text.trim()) {
-                    runPrediction(text);
-                }
-            }
-        });
 
         // Preprocessing for Uzbek (and general text)
         function cyrillicToLatin(text) {
@@ -859,8 +884,10 @@
         }
 
         function preprocessText(text) {
-            let latinText = cyrillicToLatin(text);
-            const rgxPunctuation = /[^\w\s\']/g;
+            // 우즈벡어 아포스트로피 변형(ʻ ʼ ‘ ’ `)을 ' 로 통일
+            let latinText = cyrillicToLatin(text).replace(/[\u02BB\u02BC\u2018\u2019`]/g, "'");
+            // \w 는 ASCII 전용이라 한글 등이 모두 지워지므로 유니코드 문자/숫자를 남긴다
+            const rgxPunctuation = /[^\p{L}\p{N}\s']/gu;
             let tokens = latinText.replace(rgxPunctuation, ' ').split(/\s+/).filter(t => t.length > 0);
             return tokens.map(removeUzbekSuffixes);
         }
@@ -1022,6 +1049,34 @@
             }
         }
 
+        // 오리지널과 같이 txt/csv(10MB 이하) 내용을 기존 데이터 맨 뒤에 추가 (줄바꿈·쉼표로 구분)
+        const TEXT_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
+        function uploadClassFile(id, input) {
+            const file = input.files && input.files[0];
+            input.value = '';
+            const cls = classes.find(c => c.id === id);
+            if (!file || !cls) return;
+            if (!/\.(txt|csv)$/i.test(file.name) || file.size > TEXT_UPLOAD_MAX_BYTES) {
+                alert(getMsg('AiLearning.text_upload_error'));
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                const items = String(reader.result || '')
+                    .replace(/^\uFEFF/, '')
+                    .split(/\r?\n|,/)
+                    .map(s => s.trim().replace(/^"(.*)"$/, '$1').replace(/""/g, '"').trim())
+                    .filter(s => s.length > 0);
+                if (!items.length) return;
+                cls.samples = cls.samples.concat(items);
+                const textarea = input.closest('.class-card').querySelector('.data-input-textarea');
+                if (textarea) textarea.value = cls.samples.join(', ');
+                updateClassData(id, cls.samples.join(', '));
+            };
+            reader.onerror = () => alert(getMsg('AiLearning.text_upload_error'));
+            reader.readAsText(file, 'utf-8');
+        }
+
         function renderClasses() {
             const container = document.getElementById('classes-container');
             container.innerHTML = '';
@@ -1041,6 +1096,16 @@
                     </div>
                     <div class="class-card-desc" style="padding: 0 4px 8px 4px;">${getMsg('AiLearning.class_desc_text')}</div>
                     <textarea class="data-input-textarea" style="width: 100%; height: 90px; padding: 12px; border: 1px solid #dee2e6; border-radius: 4px; resize: vertical; box-sizing: border-box; font-family: inherit; font-size: 13px; outline: none; background: #fbfcfe; color: #495057;" placeholder="${getMsg('AiLearning.data_input_placeholder')}" oninput="updateClassData('${cls.id}', this.value)">${cls.samples.join(', ')}</textarea>
+                    <div class="text-upload-row">
+                        <div class="text-upload-info">
+                            <div class="text-upload-title">${getMsg('AiLearning.text_upload_title')}</div>
+                            <div class="text-upload-desc">${getMsg('AiLearning.text_upload_desc')}</div>
+                        </div>
+                        <button type="button" class="text-upload-btn" onclick="document.getElementById('file-${cls.id}').click()">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>
+                        </button>
+                        <input type="file" id="file-${cls.id}" accept=".txt,.csv,text/plain,text/csv" style="display:none;" onchange="uploadClassFile('${cls.id}', this)">
+                    </div>
                 `;
                 container.appendChild(card);
             });
@@ -1176,25 +1241,40 @@
         }
 
         document.getElementById('test-btn').onclick = () => {
-            if (!isTraining || !model) return;
+            if (!isTraining || !naiveBayesModel) return;
             const text = document.getElementById('test-input').value;
             if (!text.trim()) return;
 
             runPrediction(text);
         };
 
+        // 에디터(entry-js TextLearning, bayes.ts)와 같은 나이브 베이즈 모델·전처리로 계산해 결과를 일치시킨다
+        function categorizeBayes(nb, text) {
+            const tokens = preprocessText(text);
+            const freq = nb.frequencyTable(tokens);
+            const names = Object.keys(nb.categories);
+            const logs = names.map((name) => {
+                let logP = Math.log(nb.docCount[name] / nb.totalDocuments);
+                Object.keys(freq).forEach((token) => {
+                    const count = nb.wordFrequencyCount[name][token] || 0;
+                    logP += freq[token] * Math.log((count + 1) / (nb.wordCount[name] + nb.vocabularySize));
+                });
+                return logP;
+            });
+            const finite = logs.filter((v) => Number.isFinite(v));
+            const maxLog = finite.length ? Math.max(...finite) : 0;
+            const exps = logs.map((v) => (Number.isFinite(v) ? Math.exp(v - maxLog) : 0));
+            const total = exps.reduce((a, b) => a + b, 0);
+            return names
+                .map((name, idx) => ({
+                    className: name,
+                    probability: total > 0 ? exps[idx] / total : 1 / names.length,
+                }))
+                .sort((a, b) => b.probability - a.probability);
+        }
+
         async function runPrediction(text) {
-            const seq = tokenizer.textsToSequences([text]);
-            const padded = padSequences(seq, maxLen);
-            const inputTensor = tf.tensor2d(padded, [1, maxLen]);
-            
-            const predsTensor = model.predict(inputTensor);
-            const preds = await predsTensor.data();
-            
-            const probabilities = Array.from(preds).map((prob, idx) => ({
-                className: classNamesMap[idx],
-                probability: prob
-            })).sort((a, b) => b.probability - a.probability);
+            const probabilities = categorizeBayes(naiveBayesModel, text);
 
             const guide = document.getElementById('result-guide-text');
             if (guide) guide.style.display = 'none';
@@ -1207,18 +1287,9 @@
             const list = document.getElementById('prediction-list');
             list.innerHTML = '';
 
-            const threshSlider = document.getElementById('confidence-threshold');
-            const threshold = parseInt(threshSlider.value) / 100;
-            
             const topPrediction = probabilities[0];
             const resultLabel = document.getElementById('result-predicted-class');
-            
-            if (topPrediction.probability >= threshold) {
-                resultLabel.innerText = topPrediction.className;
-            } else {
-                resultLabel.innerText = getMsg('AiLearning.none');
-                resultLabel.style.color = '#adb5bd';
-            }
+            resultLabel.innerText = topPrediction ? topPrediction.className : '-';
 
             probabilities.forEach((prob) => {
                 const item = document.createElement('div');

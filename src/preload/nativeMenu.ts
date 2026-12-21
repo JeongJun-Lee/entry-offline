@@ -66,6 +66,8 @@ const getTemplate = function() {
                 { label: getLang('Menus.offline_cut'), accelerator: 'CmdOrCtrl+X', role: 'cut' },
                 { label: getLang('Menus.offline_copy'), accelerator: 'CmdOrCtrl+C', role: 'copy' },
                 { label: getLang('Menus.offline_paste'), accelerator: 'CmdOrCtrl+V', role: 'paste' },
+                // macOS는 메뉴에 selectAll 항목이 있어야 입력칸에서 Cmd+A가 동작함
+                { label: getLang('Menus.offline_select_all'), accelerator: 'CmdOrCtrl+A', role: 'selectAll' },
             ],
         },
     ];

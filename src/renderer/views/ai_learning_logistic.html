@@ -1667,19 +1667,22 @@
                 if (confusion[a] && confusion[a][p] !== undefined) confusion[a][p]++;
             });
 
-            let totalPrec = 0, totalRec = 0;
+            // 시험 데이터에 실제로도 예측으로도 없던 클래스는 100%로 세지 않고 평균에서 제외
+            let totalPrec = 0, totalRec = 0, counted = 0;
             for (let i = 0; i < size; i++) {
                 let tp = confusion[i][i];
                 let fp = 0; for (let j = 0; j < size; j++) if (i !== j) fp += confusion[j][i];
                 let fn = 0; for (let j = 0; j < size; j++) if (i !== j) fn += confusion[i][j];
+                if (tp + fp + fn === 0) continue;
 
-                totalPrec += (tp + fp === 0) ? 1 : tp / (tp + fp);
-                totalRec += (tp + fn === 0) ? 1 : tp / (tp + fn);
+                totalPrec += (tp + fp === 0) ? 0 : tp / (tp + fp);
+                totalRec += (tp + fn === 0) ? 0 : tp / (tp + fn);
+                counted++;
             }
 
             const acc = (actual.length > 0) ? (correct / actual.length) * 100 : 0;
-            const prec = (totalPrec / size) * 100;
-            const rec = (totalRec / size) * 100;
+            const prec = counted ? (totalPrec / counted) * 100 : 0;
+            const rec = counted ? (totalRec / counted) * 100 : 0;
             const f1 = (prec + rec === 0) ? 0 : (2 * prec * rec) / (prec + rec);
 
             evaluationStats = { acc, prec, rec, f1 };

@@ -136,6 +136,21 @@ new (class {
                 mainWindow.webContents.send('speechInputClose');
             }
         });
+
+        // Relay stop/pause requests from the speech input popup's bottom bar to the main window
+        ipcMain.on('speechInputEngine', (event, action) => {
+            const { BrowserWindow } = require('electron');
+            const mainWindow = BrowserWindow.getAllWindows().find((win: any) => {
+                try {
+                    if (win.isDestroyed() || win.webContents.id === event.sender.id) return false;
+                    const url = win.webContents.getURL();
+                    return url && url.includes('main.html');
+                } catch (e) { return false; }
+            });
+            if (mainWindow && (action === 'stop' || action === 'pause')) {
+                mainWindow.webContents.send('speechInputEngine', action);
+            }
+        });
     }
 
     async runTts(event: IpcMainInvokeEvent, text: string, voiceName: string) {
@@ -419,7 +434,8 @@ new (class {
 
         const inputWindow = new BrowserWindow({
             width: 500,
-            height: 360,
+            height: 390,
+            useContentSize: true, // 제목 표시줄을 빼고 내용 영역 기준으로 크기 지정 (하단 정지/일시정지 줄 포함)
             resizable: false,
             show: true,
             alwaysOnTop: true,
