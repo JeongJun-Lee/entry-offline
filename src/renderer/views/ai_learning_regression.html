@@ -18,16 +18,17 @@
         .apply-btn { background: var(--primary-color); color: white; border: none; padding: 10px 24px; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; transition: background 0.2s; }
         .apply-btn:hover { background: #3b66d6; }
         .apply-btn:disabled { background: #f8f9fa; color: #adb5bd; border: 1px solid #dee2e6; cursor: not-allowed; }
-        main { padding: 24px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; }
+        main { padding: 24px; flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 20px; }
         .top-info { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-sub); }
         .model-name-wrapper { background: white; padding: 12px 20px; border-radius: 4px; border: 1px solid #dee2e6; width: 380px; }
         .model-name-input { border: none; font-size: 20px; font-weight: bold; width: 100%; outline: none; color: #333; }
         .model-name-input::placeholder { color: #adb5bd; }
         .columns { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 24px; flex: 1; min-height: 0; }
-        .column-header { margin-bottom: 16px; display: flex; flex-direction: column; }
+        .column { display: flex; flex-direction: column; min-height: 0; }
+        .column-header { margin-bottom: 16px; display: flex; flex-direction: column; flex-shrink: 0; }
         .column-title { font-size: 18px; font-weight: bold; margin-bottom: 8px; }
         .column-desc { font-size: 14px; color: var(--text-sub); word-break: keep-all; }
-        .card { background: white; border-radius: 8px; border: 1px solid var(--border-color); display: flex; flex-direction: column; overflow: hidden; }
+        .card { background: white; border-radius: 8px; border: 1px solid var(--border-color); display: flex; flex-direction: column; overflow: hidden; height: 100%; max-height: calc(100vh - 200px); }
         .input-card { padding: 20px; gap: 16px; overflow-y: auto; height: 100%; max-height: calc(100vh - 200px); }
         .table-select { width: 100%; padding: 10px 12px; border: 1px solid #dee2e6; border-radius: 4px; font-size: 14px; font-family: inherit; outline: none; cursor: pointer; }
         .unselected-attrs-zone { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border-color); margin-bottom: 8px; min-height: 36px; }
@@ -54,13 +55,29 @@
         .condition-title { font-size: 15px; font-weight: bold; color: #333; padding-bottom: 8px; border-bottom: 2px solid var(--primary-color); display: inline-block; margin-bottom: 16px; }
         .condition-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
         .condition-label { font-size: 14px; color: #555; display: flex; align-items: center; gap: 4px; }
+        .tip-popup {
+            position: fixed;
+            width: 300px;
+            padding: 10px 12px;
+            background: #2d3748;
+            color: #fff;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: normal;
+            line-height: 1.5;
+            white-space: pre-line;
+            text-align: left;
+            z-index: 10000;
+            pointer-events: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
         .condition-tooltip { width: 16px; height: 16px; color: white; background: #adb5bd; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; cursor: help; }
         .condition-input { width: 80px; padding: 6px 10px; border: 1px solid #dee2e6; border-radius: 4px; text-align: right; font-family: inherit; outline: none; font-size: 14px; }
         .condition-input:focus { border-color: var(--primary-color); }
         .result-card { height: 100%; max-height: calc(100vh - 200px); display: flex; flex-direction: column; }
         .result-tabs { display: flex; border-bottom: 1px solid #ebf2ff; background: white; display: none; }
         .tab-item { flex: 1; padding: 14px; font-size: 14px; font-weight: bold; color: #adb5bd; cursor: pointer; text-align: center; border-bottom: 3px solid transparent; }
-        .tab-item.active { color: #333; border-bottom-color: #333; }
+        .tab-item.active { color: #333; font-weight: bold; border-bottom-color: #333; }
         .result-body { padding: 20px; flex: 1; overflow-y: auto; }
         .tab-content { display: none; flex-direction: column; }
         .tab-content.active { display: flex; }
@@ -137,7 +154,7 @@
                     <div class="column-title" data-i18n="AiLearning.training">학습</div>
                     <div class="column-desc" data-i18n="AiLearning.training_desc">입력한 데이터로 모델을 학습합니다.</div>
                 </div>
-                <div class="card" style="padding:0; border:none; box-shadow:0 4px 6px rgba(0,0,0,0.05); display:flex; flex-direction:column;">
+                <div class="card" style="padding:0; border:none; box-shadow:0 4px 6px rgba(0,0,0,0.05); display:flex; flex-direction:column; overflow-y:auto;">
                     <div class="train-top">
                         <div class="algo-title" data-i18n="AiLearning.algorithm">알고리즘</div>
                         <div class="algo-name" data-i18n="AiLearning.linear_regression">선형 회귀</div>
@@ -159,25 +176,25 @@
                             style="flex:1; padding:14px; font-size:14px; font-weight:normal; color:#888; cursor:pointer; text-align:center; border-bottom:3px solid transparent;"
                             data-i18n="AiLearning.train_status">학습 상태</div>
                     </div>
-                    <div id="train-content-cond" style="padding:20px; flex:1; overflow-y:auto; background:white;">
+                    <div id="train-content-cond" style="padding:20px; background:white;">
                         <div class="condition-row">
                             <div class="condition-label">
                                 <span data-i18n="AiLearning.epochs">에포크</span>
-                                <div class="condition-tooltip" data-i18n-title="AiLearning.epochs_tooltip" title="데이터 세트를 반복하는 횟수입니다.">?</div>
+                                <div class="condition-tooltip tip-host" data-i18n-tip="AiLearning.epochs_tooltip" data-tip="">?</div>
                             </div>
                             <input type="number" class="condition-input" id="reg-epochs" value="30" min="1" oninput="resetResult(); updateTrainStatus();">
                         </div>
                         <div class="condition-row">
                             <div class="condition-label">
                                 <span data-i18n="AiLearning.batch_size">배치 크기</span>
-                                <div class="condition-tooltip" data-i18n-title="AiLearning.batch_size_tooltip" title="한 번에 학습할 데이터 양입니다.">?</div>
+                                <div class="condition-tooltip tip-host" data-i18n-tip="AiLearning.batch_size_tooltip" data-tip="">?</div>
                             </div>
                             <input type="number" class="condition-input" id="reg-batch-size" value="16" min="1" oninput="resetResult(); updateTrainStatus();">
                         </div>
                         <div class="condition-row">
                             <div class="condition-label">
                                 <span data-i18n="AiLearning.learning_rate">학습률</span>
-                                <div class="condition-tooltip" data-i18n-title="AiLearning.learning_rate_tooltip" title="가중치를 얼마나 업데이트 할 지 정합니다.">?</div>
+                                <div class="condition-tooltip tip-host" data-i18n-tip="AiLearning.learning_rate_tooltip" data-tip="">?</div>
                             </div>
                             <input type="number" step="0.001" class="condition-input" id="reg-learning-rate" value="0.03" oninput="resetResult(); updateTrainStatus();">
                         </div>
@@ -185,12 +202,12 @@
                             <div class="condition-label">
                                 <span data-i18n="AiLearning.validation_ratio">검증 데이터 비율</span>
                                 <span style="font-size:10px; color:#999; margin-left:2px;" data-i18n="AiLearning.validation_ratio_hint">(0.1 ~ 0.9)</span>
-                                <div class="condition-tooltip" data-i18n-title="AiLearning.validation_ratio_tooltip" title="검증에 사용할 데이터 비율입니다.">?</div>
+                                <div class="condition-tooltip tip-host" data-i18n-tip="AiLearning.validation_ratio_tooltip" data-tip="">?</div>
                             </div>
                             <input type="number" step="0.01" max="0.9" min="0.1" class="condition-input" id="reg-val-ratio" value="0.25" oninput="resetResult(); updateTrainStatus();">
                         </div>
                     </div>
-                    <div id="train-content-status" style="padding:12px 16px; height:260px; flex-shrink:0; display:none; background:white; overflow:hidden;">
+                    <div id="train-content-status" style="padding:12px 16px; display:none; background:white;">
                         <canvas id="train-chart" width="300" height="180" style="width:100%; height:100%;"></canvas>
                     </div>
                 </div>
@@ -249,6 +266,7 @@
         </div>
     </main>
 
+    <script src="../../renderer/resources/lib/retrain_table.js"></script>
     <script>
         // ── i18n ──────────────────────────────────────────────────────────────
         let Lang = {};
@@ -284,6 +302,38 @@
             if (!key) return '';
             return key.split('.').reduce((o, k) => (o && o[k] !== undefined ? o[k] : key), Lang);
         }
+        // ── 설명 툴팁 (패널 overflow에 잘리지 않도록 body에 고정 위치로 표시) ──
+        let tipPopupEl = null;
+        let tipPopupHost = null;
+        function showTipPopup(host) {
+            const msg = host.getAttribute('data-tip');
+            if (!msg) return;
+            hideTipPopup();
+            tipPopupEl = document.createElement('div');
+            tipPopupEl.className = 'tip-popup';
+            tipPopupEl.textContent = msg;
+            document.body.appendChild(tipPopupEl);
+            const r = host.getBoundingClientRect();
+            const w = 300;
+            tipPopupEl.style.left = Math.min(Math.max(8, r.left - 8), window.innerWidth - w - 8) + 'px';
+            const h = tipPopupEl.offsetHeight;
+            let top = r.top - h - 8;
+            if (top < 8) top = r.bottom + 8;
+            tipPopupEl.style.top = top + 'px';
+            tipPopupHost = host;
+        }
+        function hideTipPopup() {
+            if (tipPopupEl) tipPopupEl.remove();
+            tipPopupEl = null;
+            tipPopupHost = null;
+        }
+        document.addEventListener('mouseover', e => {
+            const host = e.target.closest ? e.target.closest('[data-i18n-tip]') : null;
+            if (!host) { hideTipPopup(); return; }
+            if (host !== tipPopupHost) showTipPopup(host);
+        });
+        document.addEventListener('scroll', hideTipPopup, true);
+
         function applyI18n() {
             document.querySelectorAll('[data-i18n]').forEach(el => {
                 const v = getMsg(el.getAttribute('data-i18n'));
@@ -292,6 +342,10 @@
             document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
                 const v = getMsg(el.getAttribute('data-i18n-placeholder'));
                 if (v && v !== el.getAttribute('data-i18n-placeholder')) el.placeholder = v;
+            });
+            document.querySelectorAll('[data-i18n-tip]').forEach(el => {
+                const msg = getMsg(el.getAttribute('data-i18n-tip'));
+                if (msg !== el.getAttribute('data-i18n-tip')) el.setAttribute('data-tip', msg);
             });
             document.querySelectorAll('[data-i18n-title]').forEach(el => {
                 const v = getMsg(el.getAttribute('data-i18n-title'));
@@ -830,7 +884,15 @@
                 document.getElementById('rmse-val').innerText = floorN(rmse, 2);
                 document.getElementById('equation-display').innerHTML =
                     `<div style="font-size:14px; font-weight:bold; color:#333; margin-bottom:4px;">${getMsg('AiLearning.equation') || '회귀식'}</div>` +
-                    `<div style="font-size:17px; color:var(--primary-color); font-weight:bold;">${equation}</div>`;
+                    `<div style="font-size:17px; color:var(--primary-color); font-weight:bold;">${equation}</div>` +
+                    // X₁~Xₙ이 어떤 속성인지 대응표 표시
+                    `<div style="margin-top:8px; font-size:13px; color:#666; line-height:1.7;">` +
+                    selectedCoreAttrs.map((idx, i) => {
+                        const name = String((tc.fields && tc.fields[idx]) ?? '')
+                            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                        return `<div>X<sub>${i + 1}</sub> = ${name}</div>`;
+                    }).join('') +
+                    `</div>`;
 
                 btn.innerText = getMsg('AiLearning.retrain') || '다시 학습하기';
                 btn.style.background = '#fff';
@@ -1012,15 +1074,9 @@
 
         function switchTab(tab) {
             ['test', 'eval'].forEach(t => {
-                document.getElementById('tab-' + t).style.fontWeight = 'normal';
-                document.getElementById('tab-' + t).style.color = '#adb5bd';
-                document.getElementById('tab-' + t).style.borderBottomColor = 'transparent';
-                document.getElementById('content-' + t).classList.remove('active');
+                document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+                document.getElementById('content-' + t).classList.toggle('active', t === tab);
             });
-            document.getElementById('tab-' + tab).style.fontWeight = 'bold';
-            document.getElementById('tab-' + tab).style.color = '#333';
-            document.getElementById('tab-' + tab).style.borderBottomColor = '#333';
-            document.getElementById('content-' + tab).classList.add('active');
         }
 
         // ── Apply (전달 구조 = Regression.js init()이 기대하는 형태) ──────────
@@ -1126,12 +1182,7 @@
 
         // 저장된 표 데이터를 표 목록에 합친다 (같은 id 는 저장본으로 대체)
         function mergeRetrainTable(list) {
-            if (!retrainData) return list;
-            const td = retrainData.tableData;
-            const t = { id: td.id, name: td.name, fields: td.fields, data: td.data };
-            const idx = list.findIndex(x => x.id === t.id);
-            if (idx >= 0) list[idx] = t; else list.unshift(t);
-            return list;
+            return window.resolveRetrainTable(list, retrainData, getMsg);
         }
 
         function applyRetrainState() {
@@ -1142,8 +1193,7 @@
             if (idx < 0) return;
             tableSelect.value = idx;
             onTableSelect();
-            const sel = (td.select && td.select[0]) || [];
-            const pred = td.select && td.select[1] && td.select[1][0];
+            const { sel, pred } = window.mapRetrainSelection(tables[idx], td, getMsg);
             selectedCoreAttrs = sel.slice();
             unselectedAttrs = tables[idx].fields.map((_, i) => i).filter(i => !selectedCoreAttrs.includes(i));
             predictAttrValue = (pred === undefined || pred === null || isNaN(pred)) ? "" : String(pred);

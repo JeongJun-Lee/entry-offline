@@ -102,28 +102,7 @@ export default class AiLearningManager {
             return await originalTrain.apply(this, args);
         };
 
-        const originalPredict = entry.aiLearning.predict;
-        if (typeof originalPredict === 'function') {
-            console.log('[AiLearningManager] Patching Entry.aiLearning.predict for SVM scaling...');
-            entry.aiLearning.predict = async function(obj: any) {
-                const module = this._module;
-                if (module && module.type === 'svm' && module.result?.scaling) {
-                    const scaling = module.result.scaling;
-                    if (Array.isArray(obj)) {
-                        const scaled = obj.map((val, i) => {
-                            if (scaling[i]) {
-                                const { min, max } = scaling[i];
-                                const diff = max - min;
-                                return diff === 0 ? 0 : (parseFloat(val) - min) / diff;
-                            }
-                            return val;
-                        });
-                        return await originalPredict.call(this, scaled);
-                    }
-                }
-                return await originalPredict.call(this, obj);
-            };
-        }
+        // 예측 입력의 Min-Max 스케일링은 entry-js Svm.predict()에서 처리함
         (entry.aiLearning as any).__svmPatched = true;
     }
 

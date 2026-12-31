@@ -380,6 +380,8 @@
 
         .result-box-top {
             flex: 1;
+            min-height: 0;
+            overflow-y: auto;
             display: flex;
             flex-direction: column;
             border-bottom: 1px solid #f1f3f5;
@@ -671,7 +673,7 @@
                 </div>
 
                 <div class="result-container">
-                    <div class="result-box-top" id="result-active-ui" style="display: none; flex: 0 0 auto;">
+                    <div class="result-box-top" id="result-active-ui" style="display: none; flex: 1; min-height: 0;">
                         <input type="text" id="test-input" data-i18n-placeholder="AiLearning.text_sentence_placeholder" placeholder="테스트할 문장을 입력하세요." style="width: 100%; padding: 12px; border: 1px solid #dee2e6; border-radius: 4px; box-sizing: border-box; font-size: 14px; outline: none; margin-bottom: 12px;">
                         <button class="apply-btn" id="test-btn" style="width: 100%;" data-i18n="AiLearning.check_result">결과 확인하기</button>
                     </div>
@@ -1120,10 +1122,11 @@
             if (allHaveEnough) {
                 btn.classList.add('ready');
                 btn.disabled = false;
-                status.innerText = getMsg('AiLearning.train_status_ready') || 'Ready';
+                if (!isTraining) status.style.display = 'none';
             } else {
                 btn.classList.remove('ready');
                 btn.disabled = true;
+                status.style.display = '';
                 status.innerText = getMsg('AiLearning.data_input_first');
             }
         }

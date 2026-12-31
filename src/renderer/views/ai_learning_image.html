@@ -541,6 +541,7 @@
             flex-direction: column;
             gap: 16px;
             min-height: 480px;
+            max-height: calc(100vh - 200px);
         }
 
         .result-select {
@@ -567,6 +568,8 @@
 
         .result-box-top {
             flex: 1;
+            min-height: 0;
+            overflow-y: auto;
             display: flex;
             flex-direction: column;
             border-bottom: 1px solid #f1f3f5;
@@ -1317,13 +1320,13 @@
                 btn.classList.add('ready');
                 btn.disabled = false;
                 if (!isModelTrained) {
-                    statusText.innerText = getMsg('AiLearning.train_status_ready');
-                    statusText.style.color = "#495057";
+                    statusText.style.display = 'none';
                 }
             } else {
                 btn.classList.remove('ready');
                 btn.disabled = true;
                 if (!isModelTrained) {
+                    statusText.style.display = '';
                     statusText.innerText = getMsg('AiLearning.data_input_first');
                     statusText.style.color = "#495057";
                 }

@@ -483,6 +483,7 @@
             flex-direction: column;
             min-height: 0;
             position: relative;
+            overflow-y: auto;
         }
 
         .empty-result {
@@ -629,23 +630,21 @@
             position: relative;
         }
 
-        .tooltip:hover::after {
-            content: attr(data-tip);
-            position: absolute;
-            bottom: 120%;
-            left: 50%;
-            transform: translateX(-50%);
+        .tip-popup {
+            position: fixed;
+            width: 300px;
+            padding: 10px 12px;
             background: #2d3748;
-            color: white;
-            padding: 8px 12px;
+            color: #fff;
             border-radius: 6px;
             font-size: 12px;
-            width: 220px;
-            z-index: 100;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            font-weight: normal;
+            line-height: 1.5;
+            white-space: pre-line;
+            text-align: left;
+            z-index: 10000;
             pointer-events: none;
-            word-break: keep-all;
-            line-height: 1.4;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
         }
 
         /* Responsive fixes */
@@ -840,6 +839,7 @@
                             <div class="prediction-box">
                                 <div class="predict-title" data-i18n="AiLearning.classified_class">분류한 클래스</div>
                                 <div class="predict-value" id="prediction-result">---</div>
+                                <div id="test-prob-bars" style="display:none;"></div>
                             </div>
                         </div>
 
@@ -877,6 +877,7 @@
         </div>
     </main>
 
+    <script src="../../renderer/resources/lib/retrain_table.js"></script>
     <script>
         // Localization logic
         let Lang = {};
@@ -940,6 +941,38 @@
             }
             return obj;
         }
+
+        // ── 설명 툴팁 (패널 overflow에 잘리지 않도록 body에 고정 위치로 표시) ──
+        let tipPopupEl = null;
+        let tipPopupHost = null;
+        function showTipPopup(host) {
+            const msg = host.getAttribute('data-tip');
+            if (!msg) return;
+            hideTipPopup();
+            tipPopupEl = document.createElement('div');
+            tipPopupEl.className = 'tip-popup';
+            tipPopupEl.textContent = msg;
+            document.body.appendChild(tipPopupEl);
+            const r = host.getBoundingClientRect();
+            const w = 300;
+            tipPopupEl.style.left = Math.min(Math.max(8, r.left - 8), window.innerWidth - w - 8) + 'px';
+            const h = tipPopupEl.offsetHeight;
+            let top = r.top - h - 8;
+            if (top < 8) top = r.bottom + 8;
+            tipPopupEl.style.top = top + 'px';
+            tipPopupHost = host;
+        }
+        function hideTipPopup() {
+            if (tipPopupEl) tipPopupEl.remove();
+            tipPopupEl = null;
+            tipPopupHost = null;
+        }
+        document.addEventListener('mouseover', e => {
+            const host = e.target.closest ? e.target.closest('[data-i18n-tip]') : null;
+            if (!host) { hideTipPopup(); return; }
+            if (host !== tipPopupHost) showTipPopup(host);
+        });
+        document.addEventListener('scroll', hideTipPopup, true);
 
         function applyI18n() {
             const urlParams = new URLSearchParams(window.location.search);
@@ -1104,7 +1137,7 @@
             document.querySelectorAll('.kernel-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             document.getElementById('degree-row').style.display = k === 'poly' ? 'flex' : 'none';
-            document.getElementById('gamma-row').style.display = (k === 'poly' || k === 'rbf') ? 'flex' : 'none';
+            document.getElementById('gamma-row').style.display = k === 'rbf' ? 'flex' : 'none';
             resetResult(); 
             updateTrainStatus();
         }
@@ -1112,20 +1145,27 @@
         function updateTrainStatus() {
             const btn = document.getElementById('train-btn');
             const ready = selectedTableIndex !== -1 && selectedCoreAttrs.length > 0 && predictAttrValue !== "";
+            const hint = document.getElementById('train-status');
             if (ready) {
                 btn.classList.add('ready');
                 btn.disabled = false;
                 if (isTraining) {
                     btn.innerText = getMsg('AiLearning.retrain');
+                } else {
+                    hint.style.display = 'none';
                 }
             } else {
                 btn.classList.remove('ready');
                 btn.disabled = true;
                 btn.innerText = getMsg('AiLearning.train_button_default') || getMsg('AiLearning.train_model');
+                hint.style.display = '';
+                hint.innerText = getMsg('AiLearning.input_data_first');
             }
         }
 
         function resetResult() {
+            document.getElementById('prediction-result').innerText = '---';
+            { const pb = document.getElementById('test-prob-bars'); if (pb) { pb.innerHTML = ''; pb.style.display = 'none'; } }
             document.getElementById('predict-placeholder').style.display = 'flex';
             document.getElementById('result-tabs').style.display = 'none';
             ['test', 'eval'].forEach(t => document.getElementById('content-' + t).classList.remove('active'));
@@ -1225,7 +1265,7 @@
                         return 2;
                     })(),
                     degree: parseInt(document.getElementById('svm-degree').value) || 3,
-                    gamma: parseFloat(document.getElementById('svm-gamma').value) || (1.0 / selectedCoreAttrs.length),
+                    gamma: selectedKernel === 'poly' ? 1 : (parseFloat(document.getElementById('svm-gamma').value) || (1.0 / selectedCoreAttrs.length)),
                     type: 0, // C_SVC
                     probabilityEstimates: true
                 };
@@ -1342,6 +1382,8 @@
             document.getElementById('recall-val').innerText = (evaluationStats.recall * 100).toFixed(1) + '%';
             document.getElementById('f1-val').innerText = (evaluationStats.f1 * 100).toFixed(1) + '%';
 
+            document.getElementById('prediction-result').innerText = '---';
+            { const pb = document.getElementById('test-prob-bars'); if (pb) { pb.innerHTML = ''; pb.style.display = 'none'; } }
             const testContainer = document.getElementById('test-inputs');
             testContainer.innerHTML = '';
             selectedCoreAttrs.forEach(idx => {
@@ -1373,6 +1415,31 @@
             document.getElementById('matrix-container').innerHTML = html;
         }
 
+
+        // 테스트 결과: 클래스별 확률 막대 (오리지널과 동일한 형태)
+        function renderProbBars(containerId, items) {
+            const box = document.getElementById(containerId);
+            if (!box) return;
+            const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const fmt = (p) => { const v = Math.floor(Math.max(0, Math.min(1, p || 0)) * 1000) / 10; return (Number.isInteger(v) ? v : v.toFixed(1)) + '%'; };
+            let top = -1, topP = -Infinity;
+            items.forEach((it, i) => { if (it.probability > topP) { topP = it.probability; top = i; } });
+            box.innerHTML = items.map((it, i) => {
+                const pct = Math.max(0, Math.min(1, it.probability || 0)) * 100;
+                const isTop = i === top;
+                return `<div style="margin-top:14px;">
+                    <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px;">
+                        <span style="font-size:14px; font-weight:bold; color:#333; word-break:break-all;">${esc(it.className)}</span>
+                        <span style="font-size:12px; font-weight:bold; color:${isTop ? '#4f80ff' : '#8a94a6'}; margin-left:8px;">${fmt(it.probability)}</span>
+                    </div>
+                    <div style="height:24px; border:1px solid #e2e8f0; border-radius:12px; background:#fff; overflow:hidden;">
+                        <div style="height:100%; width:${pct}%; background:#4f80ff; border-radius:12px; transition:width 0.3s;"></div>
+                    </div>
+                </div>`;
+            }).join('');
+            box.style.display = 'block';
+        }
+
         function predictNow() {
             if (!trainedModel) return;
             const inputs = document.querySelectorAll('.test-input');
@@ -1383,9 +1450,18 @@
                 const map = attrValueMaps[i] || {};
                 return map[val] !== undefined ? map[val] : 0;
             });
+            // 학습 때와 같은 Min-Max 스케일링 적용 (에디터의 AiLearningManager SVM 패치와 동일)
+            const scaling = (evaluationStats && evaluationStats.scaling) || [];
+            const scaled = data.map((v, i) => {
+                if (!scaling[i]) return v;
+                const diff = scaling[i].max - scaling[i].min;
+                return diff === 0 ? 0 : (v - scaling[i].min) / diff;
+            });
 
-            const resultIdx = trainedModel.predict([data])[0];
+            const resultIdx = trainedModel.predict([scaled])[0];
             document.getElementById('prediction-result').innerText = indexMap[resultIdx + 1] || '---';
+            // 에디터 블록(Svm.predict)과 같게 예측 클래스 100%, 나머지 0%
+            renderProbBars('test-prob-bars', actualClasses.map((c, i) => ({ className: c, probability: i === resultIdx ? 1 : 0 })));
         }
 
         function getExportModelData() {
@@ -1399,7 +1475,7 @@
                 params: {
                     kernel: selectedKernel,
                     degree: document.getElementById('svm-degree').value,
-                    gamma: document.getElementById('svm-gamma').value
+                    gamma: selectedKernel === 'poly' ? '1' : document.getElementById('svm-gamma').value
                 },
                 tableData: {
                     id: (tables[selectedTableIndex] && tables[selectedTableIndex].id) || 'table_id',
@@ -1464,12 +1540,7 @@
 
         // 저장된 표 데이터를 표 목록에 합친다 (같은 id 는 저장본으로 대체)
         function mergeRetrainTable(list) {
-            if (!retrainData) return list;
-            const td = retrainData.tableData;
-            const t = { id: td.id, name: td.name, fields: td.fields, data: td.data };
-            const idx = list.findIndex(x => x.id === t.id);
-            if (idx >= 0) list[idx] = t; else list.unshift(t);
-            return list;
+            return window.resolveRetrainTable(list, retrainData, getMsg);
         }
 
         function applyRetrainState() {
@@ -1480,8 +1551,7 @@
             if (idx < 0) return;
             tableSelect.value = idx;
             onTableSelect();
-            const sel = (td.select && td.select[0]) || [];
-            const pred = td.select && td.select[1] && td.select[1][0];
+            const { sel, pred } = window.mapRetrainSelection(tables[idx], td, getMsg);
             selectedCoreAttrs = sel.slice();
             unselectedAttrs = tables[idx].fields.map((_, i) => i).filter(i => !selectedCoreAttrs.includes(i));
             predictAttrValue = (pred === undefined || pred === null || isNaN(pred)) ? "" : String(pred);

@@ -386,6 +386,22 @@
             gap: 4px;
         }
 
+        .tip-popup {
+            position: fixed;
+            width: 300px;
+            padding: 10px 12px;
+            background: #2d3748;
+            color: #fff;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: normal;
+            line-height: 1.5;
+            white-space: pre-line;
+            text-align: left;
+            z-index: 10000;
+            pointer-events: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
         .condition-tooltip {
             width: 16px;
             height: 16px;
@@ -413,6 +429,7 @@
             display: flex;
             flex-direction: column;
             position: relative;
+            min-height: 0;
         }
 
         .view-tree-btn {
@@ -449,18 +466,20 @@
             color: #adb5bd;
             cursor: pointer;
             text-align: center;
-            border-bottom: 2px solid transparent;
+            border-bottom: 3px solid transparent;
+            color: #777;
         }
 
         .tab-item.active {
-            color: var(--primary-color);
-            border-bottom: 2px solid var(--primary-color);
+            color: #333;
+            border-bottom: 3px solid #333;
         }
 
         .tab-content {
             display: none;
             flex-direction: column;
             flex: 1;
+            min-height: 0;
             overflow-y: auto;
         }
 
@@ -719,7 +738,7 @@
             color: #e11d48 !important;
         }
     </style>
-    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.18.0/dist/tf.min.js"></script>
+    <script src="../../renderer/resources/lib/tensorflow/tf.min.js"></script>
 </head>
 
 <body>
@@ -804,7 +823,7 @@
 
 
                 <div class="card train-card"
-                    style="padding:0; overflow:hidden; display:flex; flex-direction:column; border:none; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
+                    style="padding:0; overflow-y:auto; display:flex; flex-direction:column; border:none; box-shadow: 0 4px 6px rgba(0,0,0,0.05);">
                     <div class="train-top" style="padding: 24px; border-bottom: 2px solid #ebf2ff; background: white;">
                         <div class="algo-title"
                             style="color: #666; font-size:12px; font-weight:bold; margin-bottom: 4px;"
@@ -828,7 +847,7 @@
                     </div>
 
                     <div class="train-bottom"
-                        style="flex:1; display:flex; flex-direction:column; background:#fafafa; padding:0;">
+                        style="display:flex; flex-direction:column; background:#fafafa; padding:0;">
                         <div class="train-tabs"
                             style="display:flex; display:flex; border-bottom: 1px solid #ebf2ff; background:white;">
                             <div class="train-tab active" id="train-tab-cond" onclick="switchTrainTab('cond')"
@@ -840,7 +859,7 @@
                         </div>
 
                         <div id="train-content-cond" class="train-content active"
-                            style="padding: 24px; flex:1; overflow-y:auto; background:white;">
+                            style="padding: 24px; background:white;">
                             <style>
                                 .cond-row {
                                     display: flex;
@@ -930,29 +949,21 @@
                             </style>
 
                             <div class="cond-row">
-                                <div class="cond-label"><span data-i18n="AiLearning.epochs">에포크</span> <span
-                                        class="cond-icon" data-i18n-title="AiLearning.epochs_tooltip"
-                                        title="데이터 세트를 반복하는 횟수입니다.">?</span>
+                                <div class="cond-label"><span data-i18n="AiLearning.epochs">에포크</span> <span class="cond-icon tip-host" data-i18n-tip="AiLearning.epochs_tooltip" data-tip="">?</span>
                                 </div>
                                 <input type="number" class="cond-input" id="reg-epochs" value="30" oninput="resetResult(); updateTrainStatus();">
                             </div>
                             <div class="cond-row">
-                                <div class="cond-label"><span data-i18n="AiLearning.batch_size">배치 크기</span> <span
-                                        class="cond-icon" data-i18n-title="AiLearning.batch_size_tooltip"
-                                        title="한 번에 학습할 데이터 양입니다.">?</span></div>
+                                <div class="cond-label"><span data-i18n="AiLearning.batch_size">배치 크기</span> <span class="cond-icon tip-host" data-i18n-tip="AiLearning.batch_size_tooltip" data-tip="">?</span></div>
                                 <input type="number" class="cond-input" id="reg-batch-size" value="16" oninput="resetResult(); updateTrainStatus();">
                             </div>
                             <div class="cond-row">
-                                <div class="cond-label"><span data-i18n="AiLearning.learning_rate">학습률</span> <span
-                                        class="cond-icon" data-i18n-title="AiLearning.learning_rate_tooltip"
-                                        title="가중치를 얼마나 업데이트 할 지 정합니다.">?</span></div>
+                                <div class="cond-label"><span data-i18n="AiLearning.learning_rate">학습률</span> <span class="cond-icon tip-host" data-i18n-tip="AiLearning.learning_rate_tooltip" data-tip="">?</span></div>
                                 <input type="number" step="0.001" class="cond-input" id="reg-learning-rate"
                                     value="0.001" oninput="resetResult(); updateTrainStatus();">
                             </div>
                             <div class="cond-row">
-                                <div class="cond-label"><span data-i18n="AiLearning.optimizer">최적화 알고리즘</span> <span
-                                        class="cond-icon" data-i18n-title="AiLearning.optimizer_tooltip"
-                                        title="가중치 업데이트 방식을 결정합니다.">?</span></div>
+                                <div class="cond-label"><span data-i18n="AiLearning.optimizer">최적화 알고리즘</span> <span class="cond-icon tip-host" data-i18n-tip="AiLearning.optimizer_tooltip" data-tip="">?</span></div>
                                 <div class="opt-group">
                                     <button class="opt-btn active" onclick="setRegOpt('adam', this)">Adam</button>
                                     <button class="opt-btn" onclick="setRegOpt('sgd', this)">SGD</button>
@@ -960,16 +971,14 @@
                             </div>
                             <div class="cond-row">
                                 <div class="cond-label"><span data-i18n="AiLearning.validation_ratio">검증 데이터
-                                        비율</span> <span class="cond-icon"
-                                        data-i18n-title="AiLearning.validation_ratio_tooltip"
-                                        title="검증에 사용할 데이터 비율입니다.">?</span></div>
+                                        비율</span> <span class="cond-icon tip-host" data-i18n-tip="AiLearning.validation_ratio_tooltip" data-tip="">?</span></div>
                                 <input type="number" step="0.01" max="1" min="0" class="cond-input" id="reg-val-ratio"
                                     value="0.25" oninput="resetResult(); updateTrainStatus();">
                             </div>
                         </div>
 
                         <div id="train-content-status" class="train-content"
-                            style="padding: 24px; flex:1; display:none; background:white;">
+                            style="padding: 24px; display:none; background:white;">
                             <canvas id="train-chart" width="300" height="200" style="width:100%; height:100%;"></canvas>
                         </div>
                     </div>
@@ -989,20 +998,20 @@
                     <div class="result-tabs" id="result-tabs"
                         style="display:flex; border-bottom:1px solid #ebf2ff; background:white;">
                         <div class="tab-item active" onclick="switchTab('test')" id="tab-test"
-                            style="flex:1; padding: 16px; font-size: 14px; font-weight: bold; color: #333; cursor: pointer; text-align:center; border-bottom:3px solid #333;"
+                            style="flex:1; padding: 16px; font-size: 14px; cursor: pointer; text-align:center;"
                             data-i18n="AiLearning.test_tab">테스트</div>
                         <div class="tab-item" onclick="switchTab('eval')" id="tab-eval"
-                            style="flex:1; padding: 16px; font-size: 14px; color: #777; cursor: pointer; text-align:center; border-bottom:3px solid transparent;"
+                            style="flex:1; padding: 16px; font-size: 14px; cursor: pointer; text-align:center;"
                             data-i18n="AiLearning.eval_tab">평가</div>
                     </div>
 
-                    <div style="padding: 24px;">
+                    <div style="padding: 24px; flex: 1; min-height: 0; overflow-y: auto;">
                         <div style="text-align: center; color: #888; margin-top: 50px; font-size: 14px;"
                             id="predict-placeholder" data-i18n="AiLearning.train_first">
                             모델을 먼저 학습해 주세요.
                         </div>
 
-                        <div class="tab-content active" id="content-test" style="display:none;">
+                        <div class="tab-content active" id="content-test">
                             <div id="test-inputs"></div>
                             <div class="run-test-btn" onclick="runTest()"
                                 style="text-align:center; background:#4f80ff; color:white; padding:12px; border-radius:8px; cursor:pointer; font-weight:bold; margin-top:20px;"
@@ -1019,10 +1028,11 @@
                                     확인하기'를 눌러주세요.</div>
                                 <div style="font-size:24px; color:#4f80ff; font-weight:bold; display:none;"
                                     id="test-result-val" data-i18n="AiLearning.none">클래스A</div>
+                                <div id="test-prob-bars" style="display:none;"></div>
                             </div>
                         </div>
 
-                        <div class="tab-content" id="content-eval" style="display:none;">
+                        <div class="tab-content" id="content-eval">
                             <div class="metric-cards">
                                 <div class="metric-card">
                                     <div class="metric-label" data-i18n="AiLearning.accuracy">정확도</div>
@@ -1058,6 +1068,7 @@
 
 
 
+    <script src="../../renderer/resources/lib/retrain_table.js"></script>
     <script>
         let Lang = {};
         function loadLang() {
@@ -1121,6 +1132,38 @@
             return obj;
         }
 
+        // ── 설명 툴팁 (패널 overflow에 잘리지 않도록 body에 고정 위치로 표시) ──
+        let tipPopupEl = null;
+        let tipPopupHost = null;
+        function showTipPopup(host) {
+            const msg = host.getAttribute('data-tip');
+            if (!msg) return;
+            hideTipPopup();
+            tipPopupEl = document.createElement('div');
+            tipPopupEl.className = 'tip-popup';
+            tipPopupEl.textContent = msg;
+            document.body.appendChild(tipPopupEl);
+            const r = host.getBoundingClientRect();
+            const w = 300;
+            tipPopupEl.style.left = Math.min(Math.max(8, r.left - 8), window.innerWidth - w - 8) + 'px';
+            const h = tipPopupEl.offsetHeight;
+            let top = r.top - h - 8;
+            if (top < 8) top = r.bottom + 8;
+            tipPopupEl.style.top = top + 'px';
+            tipPopupHost = host;
+        }
+        function hideTipPopup() {
+            if (tipPopupEl) tipPopupEl.remove();
+            tipPopupEl = null;
+            tipPopupHost = null;
+        }
+        document.addEventListener('mouseover', e => {
+            const host = e.target.closest ? e.target.closest('[data-i18n-tip]') : null;
+            if (!host) { hideTipPopup(); return; }
+            if (host !== tipPopupHost) showTipPopup(host);
+        });
+        document.addEventListener('scroll', hideTipPopup, true);
+
         function applyI18n() {
             const urlParams = new URLSearchParams(window.location.search);
             let lang = urlParams.get('lang');
@@ -1133,6 +1176,10 @@
             document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
                 const key = el.getAttribute('data-i18n-placeholder');
                 el.placeholder = getMsg(key);
+            });
+            document.querySelectorAll('[data-i18n-tip]').forEach(el => {
+                const msg = getMsg(el.getAttribute('data-i18n-tip'));
+                if (msg !== el.getAttribute('data-i18n-tip')) el.setAttribute('data-tip', msg);
             });
             document.querySelectorAll('[data-i18n-title]').forEach(el => {
                 const key = el.getAttribute('data-i18n-title');
@@ -1326,6 +1373,7 @@
         }
 
         function resetResult() {
+            { const pb = document.getElementById('test-prob-bars'); if (pb) { pb.innerHTML = ''; pb.style.display = 'none'; } }
             document.getElementById('predict-placeholder').style.display = 'block';
             document.getElementById('result-tabs').style.display = 'none';
 
@@ -1384,19 +1432,17 @@
             const canvas = document.getElementById('train-chart');
             if (!canvas) return;
 
+            // 차트 높이는 고정(220px), 상태 패널은 스크롤로 확인 (regression 창과 동일)
+            const FIXED_H = 220;
             const rect = canvas.parentElement.getBoundingClientRect();
-            if (rect.width && rect.height) {
-                // To support high DPI screens
-                const dpr = window.devicePixelRatio || 1;
-                canvas.width = rect.width * dpr;
-                canvas.height = rect.height * dpr;
-            } else {
-                canvas.width = canvas.clientWidth || 300;
-                canvas.height = canvas.clientHeight || 200;
-            }
+            const dpr = window.devicePixelRatio || 1;
+            const W = Math.max((rect.width || 300) - 48, 100);
+            canvas.width = W * dpr;
+            canvas.height = FIXED_H * dpr;
+            canvas.style.width = W + 'px';
+            canvas.style.height = FIXED_H + 'px';
 
             const ctx = canvas.getContext('2d');
-            const dpr = window.devicePixelRatio || 1;
             ctx.scale(dpr, dpr);
 
             const width = canvas.width / dpr;
@@ -1567,7 +1613,16 @@
             }
 
             const model = tf.sequential();
-            model.add(tf.layers.dense({ units: numClass, activation: 'softmax', inputShape: [dataLength] }));
+            // 클래스 수와 관계없이 softmax(+편향): 클래스별 확률의 합이 항상 1이 되도록 함.
+            // (오리지널의 2클래스 sigmoid는 출력이 서로 독립이라 입력값이 크면 둘 다 100%가 됨)
+            model.add(tf.layers.dense({
+                name: 'log_dense_ws',
+                units: numClass,
+                activation: 'softmax',
+                useBias: true,
+                kernelInitializer: tf.initializers.varianceScaling({}),
+                inputShape: [dataLength]
+            }));
 
             const learningRate = parseFloat(document.getElementById('reg-learning-rate').value) || 0.001;
             const optimizer = selectedOpt === 'adam' ? tf.train.adam(learningRate) : tf.train.sgd(learningRate);
@@ -1722,7 +1777,7 @@
                 container.appendChild(row);
             });
             // Ensure result area is hidden until "Check Results" is clicked
-            document.getElementById('test-result-area').style.display = 'block'; document.getElementById('test-result-placeholder').style.display = 'block'; document.getElementById('test-result-val').style.display = 'none';
+            document.getElementById('test-result-area').style.display = 'block'; document.getElementById('test-result-placeholder').style.display = 'block'; document.getElementById('test-result-val').style.display = 'none'; document.getElementById('test-prob-bars').style.display = 'none';
         }
 
         function renderConfusionMatrix(actual, predicted) {
@@ -1759,13 +1814,34 @@
 
         function switchTab(tab) {
             ['test', 'eval'].forEach(t => {
-                document.getElementById('tab-' + t).style.fontWeight = 'normal';
-                document.getElementById('tab-' + t).style.color = '#777';
-                document.getElementById('content-' + t).style.display = 'none';
+                document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+                document.getElementById('content-' + t).classList.toggle('active', t === tab);
             });
-            document.getElementById('tab-' + tab).style.fontWeight = 'bold';
-            document.getElementById('tab-' + tab).style.color = '#333';
-            document.getElementById('content-' + tab).style.display = 'block';
+        }
+
+
+        // 테스트 결과: 클래스별 확률 막대 (오리지널과 동일한 형태)
+        function renderProbBars(containerId, items) {
+            const box = document.getElementById(containerId);
+            if (!box) return;
+            const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const fmt = (p) => { const v = Math.floor(Math.max(0, Math.min(1, p || 0)) * 1000) / 10; return (Number.isInteger(v) ? v : v.toFixed(1)) + '%'; };
+            let top = -1, topP = -Infinity;
+            items.forEach((it, i) => { if (it.probability > topP) { topP = it.probability; top = i; } });
+            box.innerHTML = items.map((it, i) => {
+                const pct = Math.max(0, Math.min(1, it.probability || 0)) * 100;
+                const isTop = i === top;
+                return `<div style="margin-top:14px;">
+                    <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px;">
+                        <span style="font-size:14px; font-weight:bold; color:#333; word-break:break-all;">${esc(it.className)}</span>
+                        <span style="font-size:12px; font-weight:bold; color:${isTop ? '#4f80ff' : '#8a94a6'}; margin-left:8px;">${fmt(it.probability)}</span>
+                    </div>
+                    <div style="height:24px; border:1px solid #e2e8f0; border-radius:12px; background:#fff; overflow:hidden;">
+                        <div style="height:100%; width:${pct}%; background:#4f80ff; border-radius:12px; transition:width 0.3s;"></div>
+                    </div>
+                </div>`;
+            }).join('');
+            box.style.display = 'block';
         }
 
         function runTest() {
@@ -1789,6 +1865,8 @@
 
             const predIdx = predIndices[0];
             const resultName = indexMap[predIdx + 1] || "Unknown";
+            const probs = Array.from(predictions.dataSync());
+            renderProbBars('test-prob-bars', probs.map((p, i) => ({ className: indexMap[i + 1] || String(i), probability: p })));
 
             const resultValNode = document.getElementById('test-result-val');
             resultValNode.innerText = resultName === "Unknown" ? (getMsg('AiLearning.none') || "Unknown") : resultName;
@@ -1919,12 +1997,7 @@
 
         // 저장된 표 데이터를 표 목록에 합친다 (같은 id 는 저장본으로 대체)
         function mergeRetrainTable(list) {
-            if (!retrainData) return list;
-            const td = retrainData.tableData;
-            const t = { id: td.id, name: td.name, fields: td.fields, data: td.data };
-            const idx = list.findIndex(x => x.id === t.id);
-            if (idx >= 0) list[idx] = t; else list.unshift(t);
-            return list;
+            return window.resolveRetrainTable(list, retrainData, getMsg);
         }
 
         function applyRetrainState() {
@@ -1935,8 +2008,7 @@
             if (idx < 0) return;
             tableSelect.value = idx;
             onTableSelect();
-            const sel = (td.select && td.select[0]) || [];
-            const pred = td.select && td.select[1] && td.select[1][0];
+            const { sel, pred } = window.mapRetrainSelection(tables[idx], td, getMsg);
             selectedCoreAttrs = sel.slice();
             unselectedAttrs = tables[idx].fields.map((_, i) => i).filter(i => !selectedCoreAttrs.includes(i));
             predictAttrValue = (pred === undefined || pred === null || isNaN(pred)) ? "" : String(pred);

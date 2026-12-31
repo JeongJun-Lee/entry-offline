@@ -73,6 +73,7 @@ new (class {
         ipcMain.handle('loadAiModel', this.loadAiModel.bind(this));
         ipcMain.handle('getMyModels', this.getMyModels.bind(this));
         ipcMain.handle('deleteMyModel', this.deleteMyModel.bind(this));
+        ipcMain.handle('renameMyModel', this.renameMyModel.bind(this));
         ipcMain.handle('importAiModel', this.importAiModel.bind(this));
 
         ipcMain.on('trainComplete', (event, modelData, options?: { skipAutoSave?: boolean; retrainPath?: string | null; extra?: any }) => {
@@ -682,6 +683,37 @@ new (class {
         } catch (e: any) {
             logger.error(`getMyModels failed: ${e}`);
             return [];
+        }
+    }
+
+    /** 모델함 목록과 모델 파일 안의 name 을 함께 바꾼다. 같은 이름이 있으면 (2), (3) ... 을 붙인다 */
+    async renameMyModel(event: IpcMainInvokeEvent, filePath: string, newName: string) {
+        const fs = require('fs');
+        try {
+            let name = String(newName || '').trim().slice(0, 100);
+            if (!name) return { success: false, error: 'EMPTY_NAME' };
+            const models = this.readMyModels();
+            const target = models.find((m: any) => m.filePath === filePath);
+            if (!target) return { success: false, error: 'NOT_FOUND' };
+            if (target.name !== name) {
+                const used = new Set(models.filter((m: any) => m !== target).map((m: any) => m.name));
+                if (used.has(name)) {
+                    let n = 2;
+                    while (used.has(`${name} (${n})`)) n++;
+                    name = `${name} (${n})`;
+                }
+                if (fs.existsSync(filePath)) {
+                    const data = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+                    data.name = name;
+                    fs.writeFileSync(filePath, JSON.stringify(data));
+                }
+                target.name = name;
+                this.writeMyModels(models);
+            }
+            return { success: true, name };
+        } catch (e: any) {
+            logger.error(`renameMyModel failed: ${e}`);
+            return { success: false, error: e.message };
         }
     }
 

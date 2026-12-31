@@ -637,10 +637,13 @@
             flex-direction: column;
             gap: 16px;
             min-height: 480px;
+            max-height: calc(100vh - 200px);
         }
 
         .result-box-top {
             flex: 1;
+            min-height: 0;
+            overflow-y: auto;
             display: flex;
             flex-direction: column;
             border-bottom: 1px solid #f1f3f5;
@@ -2094,12 +2097,13 @@
             if (allHaveEnough) {
                 btn.classList.add('ready');
                 btn.disabled = false;
-                status.innerText = getMsg('AiLearning.train_status_ready') || 'Ready';
+                if (!isTraining) status.style.display = 'none';
                 perc.style.display = 'none';
                 progressContainer.style.display = 'none';
             } else {
                 btn.classList.remove('ready');
                 btn.disabled = true;
+                status.style.display = '';
                 status.innerText = getMsg('AiLearning.data_input_first');
                 perc.style.display = 'none';
                 progressContainer.style.display = 'none';

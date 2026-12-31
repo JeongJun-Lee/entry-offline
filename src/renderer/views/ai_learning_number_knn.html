@@ -446,6 +446,7 @@
         .result-card {
             display: flex;
             flex-direction: column;
+            min-height: 0;
         }
 
         .result-tabs {
@@ -484,7 +485,8 @@
             display: none;
             padding: 24px;
             flex-direction: column;
-            height: 100%;
+            flex: 1;
+            min-height: 0;
             overflow-y: auto;
         }
 
@@ -850,6 +852,7 @@
         </div>
     </main>
 
+    <script src="../../renderer/resources/lib/retrain_table.js"></script>
     <script>
         // Localization logic - same as SVM pattern
         let Lang = {};
@@ -952,12 +955,7 @@
 
         // 저장된 표 데이터를 표 목록에 합친다 (같은 id 는 저장본으로 대체)
         function mergeRetrainTable(list) {
-            if (!retrainData) return list;
-            const td = retrainData.tableData;
-            const t = { id: td.id, name: td.name, fields: td.fields, data: td.data };
-            const idx = list.findIndex(x => x.id === t.id);
-            if (idx >= 0) list[idx] = t; else list.unshift(t);
-            return list;
+            return window.resolveRetrainTable(list, retrainData, getMsg);
         }
 
         function applyRetrainState() {
@@ -968,8 +966,7 @@
             if (idx < 0) return;
             tableSelect.value = idx;
             onTableSelect();
-            const sel = (td.select && td.select[0]) || [];
-            const pred = td.select && td.select[1] && td.select[1][0];
+            const { sel, pred } = window.mapRetrainSelection(tables[idx], td, getMsg);
             selectedCoreAttrs = sel.slice();
             unselectedAttrs = tables[idx].fields.map((_, i) => i).filter(i => !selectedCoreAttrs.includes(i));
             predictAttrValue = (pred === undefined || pred === null || isNaN(pred)) ? "" : String(pred);
@@ -1173,11 +1170,12 @@
                 btn.classList.add('ready');
                 btn.disabled = false;
                 btn.innerText = isTraining ? getMsg('AiLearning.retrain') : getMsg('AiLearning.train_button_default');
-                status.innerText = getMsg('AiLearning.train_status_ready');
+                if (!isTraining) status.style.display = 'none';
             } else {
                 btn.classList.remove('ready');
                 btn.disabled = true;
                 btn.innerText = getMsg('AiLearning.train_button_default');
+                status.style.display = '';
                 status.innerText = getMsg('AiLearning.data_input_first');
             }
         }

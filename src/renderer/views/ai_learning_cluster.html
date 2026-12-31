@@ -374,9 +374,18 @@
             border: 1px solid #dee2e6;
             border-radius: 4px;
             text-align: center;
+            padding: 0;
             font-family: inherit;
             outline: none;
             box-sizing: border-box;
+            -moz-appearance: textfield;
+        }
+
+        /* 입력란 스피너를 숨겨 숫자가 가운데 정렬되도록 함 (+/- 버튼으로 조절) */
+        .condition-input::-webkit-outer-spin-button,
+        .condition-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
         }
 
         .condition-input:focus {
@@ -686,7 +695,7 @@
                             <div class="condition-label" data-i18n="AiLearning.cluster_number">군집 개수</div>
                             <div class="condition-controls">
                                 <button class="counter-btn" onclick="updateKValue(-1)">-</button>
-                                <input type="number" class="condition-input" id="k-value" value="4" min="2" max="10" oninput="resetResults(); updateTrainStatus();">
+                                <input type="number" class="condition-input" id="k-value" value="4" min="1" max="6" oninput="resetResults(); updateTrainStatus();" onchange="clampKValue()">
                                 <button class="counter-btn" onclick="updateKValue(1)">+</button>
                             </div>
                         </div>
@@ -749,6 +758,7 @@
         </div>
     </main>
 
+    <script src="../../renderer/resources/lib/retrain_table.js"></script>
     <script>
         // ============================================================
         // i18n: Load from external JSON files (same pattern as SVM/KNN)
@@ -1094,6 +1104,19 @@
 
         window.refreshTables = async function () { tables = mergeRetrainTable(await loadTables()); renderTableSelect(); };
 
+        // 직접 입력한 군집 개수를 min~max 범위로 조용히 보정 (팝업 없음)
+        function clampKValue() {
+            const input = document.getElementById('k-value');
+            const min = parseInt(input.min), max = parseInt(input.max);
+            let val = parseInt(input.value);
+            if (isNaN(val)) val = 4;
+            if (val < min) val = min;
+            if (val > max) val = max;
+            input.value = val;
+            resetResults();
+            updateTrainStatus();
+        }
+
         function updateKValue(delta) {
             const input = document.getElementById('k-value');
             let val = parseInt(input.value) + delta;
@@ -1237,10 +1260,11 @@
             if (selectedTableIndex !== -1 && selectedCoreAttrs.length > 0) {
                 btn.classList.add('ready');
                 btn.disabled = false;
-                status.innerText = getMsg('AiLearning.train_status_ready', '학습 준비 완료');
+                if (!isTraining) status.style.display = 'none';
             } else {
                 btn.classList.remove('ready');
                 btn.disabled = true;
+                status.style.display = '';
                 status.innerText = getMsg('AiLearning.input_data_first', '데이터를 먼저 입력해 주세요.');
             }
         }
@@ -1510,12 +1534,7 @@
 
         // 저장된 표 데이터를 표 목록에 합친다 (같은 id 는 저장본으로 대체)
         function mergeRetrainTable(list) {
-            if (!retrainData) return list;
-            const td = retrainData.tableData;
-            const t = { id: td.id, name: td.name, fields: td.fields, data: td.data };
-            const idx = list.findIndex(x => x.id === t.id);
-            if (idx >= 0) list[idx] = t; else list.unshift(t);
-            return list;
+            return window.resolveRetrainTable(list, retrainData, getMsg);
         }
 
         function applyRetrainState() {
@@ -1527,7 +1546,7 @@
             const tableSelect = document.getElementById('table-select');
             tableSelect.value = idx;
             onTableSelect();
-            const sel = (td.select && td.select[0]) || [];
+            const { sel } = window.mapRetrainSelection(tables[idx], td, getMsg);
             selectedCoreAttrs = sel.slice();
             unselectedAttrs = tables[idx].fields.map((_, i) => i).filter(i => !selectedCoreAttrs.includes(i));
             const params = retrainData.params || {};
