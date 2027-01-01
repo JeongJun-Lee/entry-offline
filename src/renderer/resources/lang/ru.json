@@ -9466,7 +9466,7 @@
         "sound_something_second_wait": "Play %1 Sound for %2 secs and wait %3",
         "sound_volume_change": "Изменить громкость на %1 %2",
         "sound_volume_set": "Установить громкость на %1 %2",
-        "sound_silent_all": "Отключить все звуки",
+        "sound_silent_all": "Остановить звуки: %1 %2",
         "play_bgm": "Воспроизвести %1 в качестве фоновой музыки %2",
         "stop_bgm": "Остановить фоновую музыку %1",
         "get_sound_speed": "Скорость звука",
