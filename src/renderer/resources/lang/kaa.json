@@ -1086,7 +1086,7 @@
         "FLOW_wait_until_true_2": "",
         "FLOW_when_clone_start": "When clone is created",
         "FUNC": "Funksiya",
-        "ANALYSIS": "Data tahlili",
+        "ANALYSIS": "Maǵlıwmat analizi",
         "AI": "A.I",
         "JUDGEMENT": "Qarar",
         "JUDGEMENT_boolean_and": "Ha'm",
@@ -2212,7 +2212,7 @@
         "FUNBOARD_touchbt_up": "A(red)",
         "funboard_dotmatrix_set_off": "off",
         "funboard_dotmatrix_set_on": "on",
-        "AI_UTILIZE": "Sun'iy aqli",
+        "AI_UTILIZE": "Jasalma intellekt",
         "video_show_video": "kórsetiw",
         "video_hide_video": "jasırıw",
         "video_brightness": "yorg'",
@@ -12594,7 +12594,7 @@
         "copy_file": "copy"
     },
     "DataAnalytics": {
-        "data_analysis": "Maǵlıwmatlardı analizlew",
+        "data_analysis": "Maǵlıwmat analizi",
         "create_table": "Keste jaratıw",
         "data": "Maǵlıwmatlar",
         "add_table": "Keste qosıw",
@@ -12854,7 +12854,7 @@
         "retrain": "Modeldi qayta úyretiw",
         "train_button_default": "Úyretiwdi baslaw",
         "train_required": "Aldın modeldi úyretiw talap etiledi.",
-        "new_model_default": "Meniń SI modelim",
+        "new_model_default": "Meniń JI modelim",
         "default_table_name": "Maǵlıwmatlar kestesi",
         "no_data": "Kesteler tabılmadı.",
         "select_training_data": "Baslaw ushın maǵlıwmatlar kestesin tańlań.",
@@ -12946,7 +12946,7 @@
         "retrain_table_not_found": "Joybarda dáslepki '{name}' kestesi tabılmadı, sonlıqtan úyretiwde paydalanılǵan maǵlıwmatlar júklendi. Jańa maǵlıwmatlar menen úyretiw ushın dizimnen kerekli kesteni tańlań."
     },
     "AiModelSelection": {
-        "title": "SI úyreniw modelin tańlań",
+        "title": "JI úyreniw modelin tańlań",
         "create_new": "Jańa jaratıw",
         "subtitle": "Úyretpekshi bolǵan model túrin tańlań.",
         "supervised": "Qadaǵalanatuǵın úyreniw",
