@@ -81,3 +81,21 @@
         }
     }
 }
+
+// 차트의 정렬 / 표시 방식 / 계급 경계 버튼
+[class*='form_box__'] [class*='sort_box__'] > a,
+[class*='form_box__'] [class*='cnt_sort__'] > a {
+    width: auto !important;
+    min-width: 94px !important;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+    white-space: nowrap !important;
+}
+
+[class*='form_box__'] [class*='cnt_sort__'] > a {
+    min-width: 112px !important;
+}
+
+[class*='form_box__'] [class*='sort_box__'] {
+    white-space: nowrap !important;
+}
