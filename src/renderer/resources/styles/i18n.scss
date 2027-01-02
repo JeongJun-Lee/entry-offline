@@ -67,3 +67,17 @@
         @include list-import-example($image);
     }
 }
+
+// 함수 편집 화면의 취소 버튼 (폭이 64px 로 고정된 SVG 라서 왼쪽으로 24px 넓힌다)
+@each $lang in (uz, kaa, ru) {
+    html[data-entry-lang='#{$lang}'] {
+        rect.entryFunctionButtonBorder {
+            x: -24px;
+            width: 88px;
+        }
+
+        text.entryFunctionButtonText {
+            transform: translateX(-12px);
+        }
+    }
+}
