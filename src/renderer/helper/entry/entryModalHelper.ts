@@ -416,9 +416,13 @@ class EntryModalHelper {
                     langType = 'ja';
                 }
 
-                const langFilteredData = allFetchedData.filter(
+                let langFilteredData = allFetchedData.filter(
                     (element) => element.lang === langType
                 );
+                if (!langFilteredData.length) {
+                    // 해당 언어로 된 기본 테이블이 없으면 우즈베크어 테이블을 보여준다.
+                    langFilteredData = allFetchedData.filter((element) => element.lang === 'uz');
+                }
 
                 // 팝업이 열릴 때마다 이전 드롭다운 선택값을 초기화합니다.
                 // DatabaseManager가 캐싱된 객체를 반환할 경우 이전 selectedSubtype이

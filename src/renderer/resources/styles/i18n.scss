@@ -1,0 +1,69 @@
+// 한국어보다 긴 문구가 고정 폭을 넘치거나 겹치지 않도록 entry-tool 의 스타일을 보완한다.
+// entry-tool 의 클래스 이름에는 빌드마다 바뀌는 해시가 붙으므로 앞부분만으로 찾는다.
+// 그쪽 선택자가 더 구체적이라 !important 가 필요하다.
+
+// 팝업 상단 탭 (오브젝트, 모양, 소리, 테이블 추가하기)
+[class*='section_navi__'] > [class*='list__'] > li {
+    width: auto !important;
+    min-width: 112px !important;
+
+    > a {
+        padding-left: 12px !important;
+        padding-right: 12px !important;
+        white-space: nowrap !important;
+    }
+}
+
+// 글상자 한 줄 쓰기 / 여러 줄 쓰기
+[class*='write_type_box__'] > a {
+    width: auto !important;
+    min-width: 102px !important;
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+    white-space: nowrap !important;
+}
+
+// 테이블 / 차트 / 정보 탭
+[class*='sheet_form_box__'] [class*='tab__'] > a {
+    width: auto !important;
+    min-width: 80px !important;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+    white-space: nowrap !important;
+}
+
+// 추가할 차트 종류
+[class*='tooltip_graph_box__'] {
+    width: auto !important;
+}
+
+[class*='tooltip_graph_box__'] [class*='graph_list__'] {
+    display: flex !important;
+    width: auto !important;
+
+    > li {
+        flex: none;
+        width: 92px !important;
+        padding-left: 2px;
+        padding-right: 2px;
+
+        > a {
+            white-space: normal !important;
+            word-break: break-word !important;
+            text-align: center !important;
+        }
+    }
+}
+
+// 리스트 불러오기 예시 그림 (기본 그림에는 한글이 들어 있다)
+@mixin list-import-example($image) {
+    background-image: url('../renderer/resources/images/popup/list_import_#{$image}.png') !important;
+    background-size: 100% 100% !important;
+}
+
+// 예시 그림이 없는 언어는 영어 그림을 쓴다.
+@each $lang, $image in (uz: uz, kaa: kaa, ru: ru, en: en, vn: en, jp: en) {
+    html[data-entry-lang='#{$lang}'] [class*='right_content__'] {
+        @include list-import-example($image);
+    }
+}

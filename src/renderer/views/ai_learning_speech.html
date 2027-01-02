@@ -90,6 +90,13 @@
             color: #333;
         }
 
+        /* long titles and buttons in other languages must not push the buttons out of the window */
+        nav { gap: 16px; }
+        .nav-left { flex: 1; min-width: 0; }
+        .nav-left .nav-title { min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
+        .nav-left + div { display: flex; flex-shrink: 0; }
+        .nav-left + div .apply-btn { white-space: nowrap; }
+
         .apply-btn {
             background-color: var(--primary-color);
             color: white;
@@ -1318,6 +1325,10 @@
             if (resultUploadTitle) {
                 resultUploadTitle.innerText = getMsg('AiLearning.upload_box_text') || '파일 업로드';
             }
+            const resultUploadDesc = document.querySelector('#result-upload-area .upload-desc');
+            if (resultUploadDesc) {
+                resultUploadDesc.innerHTML = getMsg('AiLearning.upload_box_desc_audio');
+            }
 
             if (classes.length > 0) renderClasses();
         }
@@ -1349,7 +1360,7 @@
                 console.log("Speech Engine Loaded Successfully");
             } catch(e) {
                 console.error("Failed to load TFJS Speech Engine", e);
-                alert("엔진 로드 실패: " + e.message);
+                alert(getMsg('AiLearning.engine_load_failed') + e.message);
             }
         }
 
@@ -2583,7 +2594,7 @@
             const btn = document.getElementById('apply-btn');
             if (btn.disabled || !isTraining) return;
             btn.disabled = true;
-            btn.innerText = '저장 중...';
+            btn.innerText = getMsg('AiLearning.saving');
 
             const modelData = await getExportModelData();
             if (!modelData) return;

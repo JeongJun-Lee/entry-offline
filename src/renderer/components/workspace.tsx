@@ -2,6 +2,7 @@ import React, { Component } from 'react';
 import Header from './header';
 import './workspace.scss';
 import '../resources/styles/fonts.scss';
+import '../resources/styles/i18n.scss';
 import { connect } from 'react-redux';
 import fontFaceOnload from 'fontfaceonload';
 import { IPersistState, PersistActionCreators } from '../store/modules/persist';

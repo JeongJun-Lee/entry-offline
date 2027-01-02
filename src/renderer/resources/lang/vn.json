@@ -12799,6 +12799,8 @@
         "new_model": "New Model",
         "train_status_ready": "Data is ready.",
         "training_in_progress": "Training model...",
+        "saving": "Đang lưu...",
+        "engine_load_failed": "Không thể tải công cụ âm thanh: ",
         "training_failed": "Training failed: ",
         "training_finished": "Training finished.",
         "train_param_optimizer_adam": "Adam",

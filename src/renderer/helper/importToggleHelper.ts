@@ -45,6 +45,8 @@ export default class {
             window.Lang = require(`../resources/lang/${DEFAULT_LANGUAGE}.json`);
         }
 
+        // 언어별 스타일(resources/styles/i18n.scss)에서 사용한다.
+        document.documentElement.dataset.entryLang = targetLang;
         window.getSharedObject().language = targetLang;
         window.initNativeMenu();
     }

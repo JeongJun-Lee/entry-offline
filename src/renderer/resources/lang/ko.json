@@ -4398,6 +4398,8 @@
         "new_model": "새로운 모델",
         "train_status_ready": "데이터가 준비되었습니다.",
         "training_in_progress": "모델 학습 중",
+        "saving": "저장 중...",
+        "engine_load_failed": "소리 학습 엔진을 불러오지 못했습니다: ",
         "training_failed": "학습 실패: ",
         "training_finished": "모델 학습을 완료했습니다.",
         "train_param_optimizer_adam": "Adam",

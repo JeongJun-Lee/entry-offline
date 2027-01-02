@@ -79,6 +79,13 @@
             color: #333;
         }
 
+        /* long titles and buttons in other languages must not push the buttons out of the window */
+        nav { gap: 16px; }
+        .nav-left { flex: 1; min-width: 0; }
+        .nav-left .nav-title { min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
+        .nav-left + div { display: flex; flex-shrink: 0; }
+        .nav-left + div .apply-btn { white-space: nowrap; }
+
         .apply-btn {
             background-color: var(--primary-color);
             color: white;

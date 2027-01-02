@@ -15,6 +15,13 @@
         .close-btn { background: none; border: none; padding: 0; cursor: pointer; display: flex; align-items: center; }
         .close-btn svg { width: 24px; height: 24px; fill: #adb5bd; }
         .nav-title { font-size: 20px; font-weight: bold; color: #333; }
+
+        /* long titles and buttons in other languages must not push the buttons out of the window */
+        nav { gap: 16px; }
+        .nav-left { flex: 1; min-width: 0; }
+        .nav-left .nav-title { min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
+        .nav-left + div { display: flex; flex-shrink: 0; }
+        .nav-left + div .apply-btn { white-space: nowrap; }
         .apply-btn { background: var(--primary-color); color: white; border: none; padding: 10px 24px; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; transition: background 0.2s; }
         .apply-btn:hover { background: #3b66d6; }
         .apply-btn:disabled { background: #f8f9fa; color: #adb5bd; border: 1px solid #dee2e6; cursor: not-allowed; }
@@ -914,7 +921,7 @@
 
             } catch(e) {
                 console.error('Training error:', e);
-                alert('학습 중 오류가 발생했습니다: ' + e.message);
+                alert(getMsg('AiLearning.training_failed') + e.message);
                 btn.classList.add('ready'); btn.disabled = false;
             }
         });
