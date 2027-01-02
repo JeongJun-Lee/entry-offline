@@ -1290,7 +1290,7 @@
                     evalMatrix = matrix;
 
                     evaluationStats = {
-                        accuracy: score.accuracy * 100,
+                        accuracy: score.accuracy,
                         precision: score.precision,
                         recall: score.recall,
                         f1: score.f1,
@@ -1384,7 +1384,7 @@
             document.getElementById('result-tabs').style.display = 'flex';
             switchTab('test');
 
-            document.getElementById('accuracy-val').innerText = evaluationStats.accuracy.toFixed(1) + '%';
+            document.getElementById('accuracy-val').innerText = (evaluationStats.accuracy * 100).toFixed(1) + '%';
             document.getElementById('precision-val').innerText = (evaluationStats.precision * 100).toFixed(1) + '%';
             document.getElementById('recall-val').innerText = (evaluationStats.recall * 100).toFixed(1) + '%';
             document.getElementById('f1-val').innerText = (evaluationStats.f1 * 100).toFixed(1) + '%';
@@ -1478,7 +1478,14 @@
                 name: document.getElementById('model-name').value || getMsg('AiLearning.new_model_default'),
                 model: trainedModel.serializeModel(),
                 attrValueMaps: attrValueMaps,
-                result: evaluationStats,
+                result: {
+                    ...evaluationStats,
+                    // 모델의 [정확도] 블록은 0~1 값을 돌려준다 (entry-js Utils.getScores()와 같이 소수 둘째 자리까지)
+                    accuracy: Number(evaluationStats.accuracy.toFixed(2)),
+                    precision: Number(evaluationStats.precision.toFixed(2)),
+                    recall: Number(evaluationStats.recall.toFixed(2)),
+                    f1: Number(evaluationStats.f1.toFixed(2)),
+                },
                 params: {
                     kernel: selectedKernel,
                     degree: document.getElementById('svm-degree').value,

@@ -1926,10 +1926,11 @@
             const result = {
                 fields: selectedCoreAttrs.map(idx => tableConfigRef.fields[idx]),
                 valueMap: indexMap,
-                accuracy: evaluationStats.acc,
-                precision: evaluationStats.prec,
-                recall: evaluationStats.rec,
-                f1: evaluationStats.f1
+                // 모델의 [정확도] 블록은 0~1 값을 돌려준다 (entry-js Utils.getScores()와 같이 소수 둘째 자리까지)
+                accuracy: Number((evaluationStats.acc / 100).toFixed(2)),
+                precision: Number((evaluationStats.prec / 100).toFixed(2)),
+                recall: Number((evaluationStats.rec / 100).toFixed(2)),
+                f1: Number((evaluationStats.f1 / 100).toFixed(2))
             };
 
             let modelArtifacts = null;
