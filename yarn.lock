@@ -3734,7 +3734,7 @@ enquirer@^2.3.5:
 
 "entry-js@git+https://github.com/JeongJun-Lee/entryjs.git#dist/offline_v2.1.13":
   version "0.0.0"
-  resolved "git+https://github.com/JeongJun-Lee/entryjs.git#e55c49e76e445ab1303c6c6cacabea100787c435"
+  resolved "git+https://github.com/JeongJun-Lee/entryjs.git#e6d72136a12b5dc3faf47bb6c412cad23bcbe7af"
 
 "entry-tool@git+https://github.com/JeongJun-Lee/entry-tool.git#20231026":
   version "0.0.0"
